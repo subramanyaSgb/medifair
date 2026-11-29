@@ -34,7 +34,7 @@ def test_mobile_review_edit_findings_letter_and_clear(base_url):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
         page = browser.new_page(viewport={"width": 360, "height": 800}, is_mobile=True, has_touch=True)
-        page.goto(base_url)
+        page.goto(base_url + "/classic")
         page.get_by_role("link", name="Try a sample bill").click()
         page.get_by_role("button", name="Use monthly pharmacy bill").click()
         expect(page.get_by_role("heading", name="Review bill lines")).to_be_focused()
@@ -63,4 +63,25 @@ def test_mobile_review_edit_findings_letter_and_clear(base_url):
         expect(page.get_by_role("heading", name="Price findings")).to_be_hidden()
         expect(page.get_by_role("status")).to_contain_text("working copy was cleared")
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == 360
+        browser.close()
+
+def test_prototype_bill_journey(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url)
+        page.get_by_role("button", name="Try a sample").click()
+        page.get_by_role("button", name=re.compile("Hospital bill")).click()
+        expect(page.get_by_role("button", name=re.compile("lines ticked"))).to_be_disabled()
+        unconfirmed = page.get_by_role("button", name=re.compile("^Confirm line "))
+        for _ in range(unconfirmed.count()):
+            unconfirmed.first.click()
+        page.get_by_role("button", name="Check prices").click()
+        page.get_by_role("button", name="Write letter").click()
+        letter = page.get_by_label("Letter text")
+        letter.fill("Please review this bill.")
+        expect(letter).to_have_value("Please review this bill.")
+        page.get_by_role("button", name="Clear bill", exact=True).click()
+        page.get_by_role("dialog").get_by_role("button", name="Clear bill").click()
+        expect(page.get_by_role("button", name="Try a sample")).to_be_visible()
         browser.close()

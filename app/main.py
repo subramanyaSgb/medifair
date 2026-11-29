@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -10,6 +10,8 @@ from app.samples import DEMO_SOURCE, SAMPLES, ReviewBill, build_letter, evaluate
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="MediFair")
+PUBLIC = ROOT.parent / "public"
+app.mount("/assets", StaticFiles(directory=PUBLIC / "assets", check_dir=False), name="assets")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
 
@@ -24,7 +26,8 @@ async def privacy_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+        "frame-ancestors 'none'; base-uri 'none'"
     )
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -37,6 +40,11 @@ async def invalid_request(request: Request, exc: RequestValidationError) -> JSON
 
 
 @app.get("/")
+def prototype_home():
+    return FileResponse(PUBLIC / "index.html")
+
+
+@app.get("/classic")
 def home(request: Request):
     return templates.TemplateResponse(request=request, name="index.html", context={})
 

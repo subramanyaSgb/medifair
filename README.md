@@ -8,17 +8,9 @@ MediFair helps Indian households check the medicine and device charges on a bill
 
 ## Walk through a bill
 
-Choose **Cut strip purchase**. The sample pack contains ten tablets with a printed maximum retail price (MRP) of ₹60. Four tablets account for ₹24 of that pack price. The bill shows ₹32. Confirm the line to see the ₹8 difference and the details worth checking with the seller.
+Open **Try a sample** and select **Hospital bill**. Review the original line text, edit any fields and confirm each line. **Check prices** opens a report with filters for price discrepancies, missing details and illustrative savings. Expand a finding to inspect its basis, then choose **Write letter** to edit, copy, share or print the clarification request.
 
-Now change the amount paid to ₹24. MediFair asks you to confirm the edited line again. The price finding clears on the next check. The original receipt still shows ₹32, so you can see exactly which value you corrected.
-
-| Sample bill | What to look for |
-| --- | --- |
-| Monthly pharmacy bill | One pack is billed at ₹120 against a printed ₹100. A separate line illustrates ₹59 in possible savings using a fictional reference product. |
-| Cut strip purchase | The comparison uses the number of loose tablets sold and the number in the original pack. |
-| Hospital bill | Two ₹2,500 room charges share a service date. The reviewed lines add to ₹5,250 and the printed total is ₹5,400. Each finding gives the billing desk a distinct question to answer. |
-
-After reviewing a discrepancy, select **Draft a clarification letter**. You can edit the wording and download a text copy. The demo labels its prices and product references as fictional throughout the findings. [Data sources](DATA_SOURCES.md)
+The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** demonstrates consent, capture and redaction with a fictional receipt. **Find a Kendra** illustrates a PIN search using sample locations. Product references, prices and locations in this milestone are synthetic.
 
 ## Run locally
 
@@ -37,13 +29,13 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample bill**.
+Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**.
 
 ## How a finding is produced
 
-The browser holds the working copy and sends the reviewed fields to the FastAPI server when you request an analysis or letter. The server checks that every line was confirmed, then applies deterministic Python rules. For a printed-price comparison, the demo flags a charge only when it exceeds the calculated allowance by more than 1% plus ₹0.50. An unmatched medicine receives no price finding. The report identifies the rule, source, date and details that could change the interpretation. [Rule implementation](app/samples.py)
+The mobile interface keeps the working bill in browser memory. It computes findings from confirmed lines using the sample rules and reference data supplied with the design. Editing a line resets its confirmation. The findings screen breaks down each comparison and its caveats. **Clear bill** discards the working copy. [Sample rules](public/assets/medifair.js)
 
-The server processes reviews in memory. **Clear this bill** removes the working copy from the page. A letter you explicitly download stays on your device. [Application routes](app/main.py)
+The earlier FastAPI implementation remains available through its versioned endpoints and the local classic interface at `/classic`. [Application routes](app/main.py)
 
 ## Verify the workflow
 

@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediFair ? Medicine bill checker</title>
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css">
+<script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
+<script defer src="/assets/view.js"></script><script defer src="/assets/medifair.js"></script></head>
+<body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+
+<header style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
+<div style="height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 12px">
+<sc-if value="{{canBack}}">
+<button type="button" aria-label="Back" onClick="{{back}}" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #15201C; border-radius: 10px; cursor: pointer; margin-left: -8px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+</button>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0">
+<svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0E5E50"></rect><path d="M9 7h10v14l-2.5-1.5L14 21l-2.5-1.5L9 21V7z" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"></path><path d="M11.5 13.5l2 2 3.2-3.6" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="font-weight: 700; font-size: 17px; letter-spacing: -0.01em">{{headerTitle}}</div>
+</div>
+<sc-if value="{{hasBill}}">
+<button type="button" onClick="{{askClear}}" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #DCE0DA; background: #FFFFFF; color: #3D4A45; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"></path><path d="M9 7V4h6v3"></path><path d="M6 7l1 13h10l1-13"></path></svg>
+Clear bill
+</button>
+</sc-if>
+<sc-if value="{{showLang}}">
+<button type="button" onClick="{{langNote}}" aria-label="Change language" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #DCE0DA; background: #FFFFFF; color: #3D4A45; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>
+EN
+</button>
+</sc-if>
+</div>
+<sc-if value="{{showSteps}}">
+<div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 6px">
+<div aria-hidden="true" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px">
+<sc-for list="{{steps}}" as="st"><div style="height: 4px; border-radius: 999px; background: {{st.bg}}"></div></sc-for>
+</div>
+<div style="font-size: 12px; font-weight: 600; color: #56625D">{{stepLabel}}</div>
+</div>
+</sc-if>
+</header>
+
+<div ref="{{setScroller}}" style="flex: 1; min-height: 0; overflow-y: auto">
+
+<!-- ============ LANDING ============ -->
+<sc-if value="{{s.landing}}">
+<div style="padding: 28px 20px 12px; display: flex; flex-direction: column; gap: 24px">
+
+<div aria-hidden="true" style="position: relative; height: 176px; border-radius: 20px; background: #0E5E50; overflow: hidden">
+<div style="position: absolute; left: 50%; top: 22px; width: 196px; margin-left: -98px; transform: rotate(-3deg); background: #FFFDF7; border-radius: 6px; padding: 14px 14px 18px; box-shadow: 0 10px 24px rgba(0,0,0,0.25); font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #2B2A25; display: flex; flex-direction: column; gap: 7px">
+<div style="height: 6px; width: 70%; border-radius: 3px; background: #D9D2BE; align-self: center"></div>
+<div style="display: flex; justify-content: space-between"><span>METFOR-SR 500</span><span>102.00</span></div>
+<div style="display: flex; justify-content: space-between; background: #FBE9E6; color: #A3261B; margin: 0 -6px; padding: 3px 6px; border-radius: 4px; font-weight: 600"><span>TELMIKA 40</span><span>524.00</span></div>
+<div style="display: flex; justify-content: space-between"><span>STATIVA 10</span><span>75.00</span></div>
+<div style="display: flex; justify-content: space-between"><span>FEVRA 650</span><span>33.60</span></div>
+</div>
+<div style="position: absolute; right: 18px; top: 100px; display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; color: #A3261B; font-size: 12px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,0.18)">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>Above MRP</div>
+<div style="position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; color: #0B5246; font-size: 12px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,0.18)">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>Save ₹540</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h1 style="margin: 0; font-size: 30px; line-height: 1.12; letter-spacing: -0.025em; font-weight: 700">Is your medicine bill fair?</h1>
+<p style="margin: 0; font-size: 16px; color: #3D4A45">Snap the bill. We check each line against official prices.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0DA; display: flex; align-items: center; justify-content: center; color: #0E5E50"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></div>
+<div style="font-size: 13px; font-weight: 600">Snap</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0DA; display: flex; align-items: center; justify-content: center; color: #0E5E50"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></div>
+<div style="font-size: 13px; font-weight: 600">Confirm</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center">
+<div style="width: 44px; height: 44px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0DA; display: flex; align-items: center; justify-content: center; color: #0E5E50"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg></div>
+<div style="font-size: 13px; font-weight: 600">Get report</div>
+</div>
+</div>
+
+<div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #3D4A45">
+<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Free</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>No sign-up</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Nothing saved</span>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ CONSENT ============ -->
+<sc-if value="{{s.consent}}">
+<div style="padding: 24px 20px; display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Your privacy, in short</h2>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #E3F0EC; color: #0E5E50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="6" rx="1"></rect><path d="M7 5h10"></path><path d="M7 19h10"></path></svg></div>
+<div><div style="font-weight: 600">You hide personal details</div><div style="font-size: 14px; color: #56625D">Black out names and IDs before upload.</div></div>
+</div>
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #E3F0EC; color: #0E5E50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></div>
+<div><div style="font-weight: 600">Preview the bill reading</div><div style="font-size: 14px; color: #56625D">This demo uses a sample bill. It stays in your browser.</div></div>
+</div>
+<div style="display: flex; gap: 14px; align-items: flex-start">
+<div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #E3F0EC; color: #0E5E50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path></svg></div>
+<div><div style="font-weight: 600">We save nothing</div><div style="font-size: 14px; color: #56625D">No account. Your bill is discarded after the report.</div></div>
+</div>
+</div>
+
+<button type="button" aria-expanded="{{noticeOpen}}" onClick="{{toggleNotice}}" style="align-self: flex-start; height: 40px; padding: 0; display: flex; align-items: center; gap: 6px; border: 0; background: transparent; color: #0E5E50; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">{{noticeLabel}}
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+<sc-if value="{{noticeOpen}}">
+<div style="margin-top: -10px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0DA; font-size: 13px; color: #3D4A45; display: flex; flex-direction: column; gap: 8px">
+<div><strong style="color: #15201C">What we read:</strong> a fictional receipt containing sample medicine names, quantities and prices.</div>
+<div><strong style="color: #15201C">Why:</strong> only to list the items, compare prices with public reference lists, and draft a letter if you ask for one.</div>
+<div><strong style="color: #15201C">Cover first:</strong> the patient's name, age, address, phone, hospital ID, ABHA or Aadhaar number, insurance numbers and any doctor's notes.</div>
+<div><strong style="color: #15201C">Who else handles it:</strong> the sample runs locally in your browser. No bill image is transmitted.</div>
+<div><strong style="color: #15201C">How long we keep it:</strong> we do not save your bill. It is held in memory while your result is prepared, then discarded.</div>
+</div>
+</sc-if>
+
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: #FFFFFF; border: 2px solid {{consentBorder}}; border-radius: 14px">
+<input id="mf-consent" type="checkbox" checked="{{consent}}" onChange="{{toggleConsent}}" style="width: 24px; height: 24px; margin: 0; flex-shrink: 0; accent-color: #0E5E50; cursor: pointer">
+<label for="mf-consent" style="font-size: 14px; cursor: pointer">I am 18 or older. This is my bill, or I am the patient's parent or guardian, or the patient asked me to check it. I agree to this processing.</label>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ CAPTURE ============ -->
+<sc-if value="{{s.capture}}">
+<div style="padding: 24px 20px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{notCaptured}}">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Add your bill</h2>
+<p style="margin: -6px 0 4px; font-size: 15px; color: #56625D">Capture demo using a sample receipt.</p>
+<button type="button" onClick="{{capture}}" style="height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed #8FB5AA; background: #FFFFFF; border-radius: 20px; cursor: pointer; font: inherit; color: inherit">
+<div style="width: 60px; height: 60px; border-radius: 50%; background: #0E5E50; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg></div>
+<div style="font-weight: 600; font-size: 17px">Take photo</div>
+</button>
+<button type="button" onClick="{{capture}}" style="height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1px solid #C9CFC8; background: #FFFFFF; border-radius: 14px; cursor: pointer; font: 600 15px 'IBM Plex Sans', sans-serif; color: #15201C">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M14 3v4h4"></path></svg>
+Choose photo or PDF
+</button>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+<div style="font-size: 12px; font-weight: 700; color: #56625D; letter-spacing: 0.06em">FOR A CLEAR READING</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DCE0DA">Lay it flat</span>
+<span style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DCE0DA">Good light</span>
+<span style="font-size: 13px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DCE0DA">Whole page in frame</span>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{captured}}">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Hide your details</h2>
+<button type="button" onClick="{{recapture}}" style="height: 36px; padding: 0; border: 0; background: transparent; color: #0E5E50; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Retake</button>
+</div>
+<p style="margin: -6px 0 0; font-size: 15px; color: #56625D">Tap a row to black it out.</p>
+<div style="position: relative; background: #FFFDF7; border: 1px solid #D9D2BE; border-radius: 6px; padding: 16px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.6; color: #2B2A25; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 4px 14px rgba(20,30,25,0.1)">
+<div style="text-align: center; font-weight: 600; font-size: 12px">SAMPLE PHARMACY</div>
+<div style="text-align: center; color: #6A675C; margin-bottom: 4px">INV 4471 · 18/11/2026</div>
+<sc-for list="{{redactRows}}" as="r">
+<button type="button" aria-pressed="{{r.on}}" onClick="{{r.toggle}}" aria-label="{{r.aria}}" style="position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 30px; text-align: left; padding: 3px 6px; border: 1px dashed {{r.dash}}; border-radius: 4px; background: {{r.bg}}; font: inherit; color: inherit; cursor: pointer">
+<span>{{r.text}}</span>
+<sc-if value="{{r.off}}"><span style="font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 700; color: #7A4E00">TAP TO HIDE</span></sc-if>
+<sc-if value="{{r.on}}"><span style="position: absolute; inset: 0; background: #111111; border-radius: 3px"></span></sc-if>
+</button>
+</sc-for>
+<div style="border-top: 1px dashed #B5AE98; margin: 6px 0 2px"></div>
+<div>METFOR-SR 500    30   3.40  102.00</div>
+<div>TELMIKA 40       30  17.47  524.00</div>
+<div>PANZO D CAP      15  14.00  210.00</div>
+<div>STATIVA 10 LOOSE  6  12.50   75.00</div>
+<div>LEVOTHY 50MCG   100   1.80  180.00</div>
+<div>FEVRA 650        15   2.24   36.60</div>
+<div style="border-top: 1px dashed #B5AE98; margin: 6px 0 2px"></div>
+<div style="text-align: right; font-weight: 600">NET PAYABLE  1,124.60</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: {{hiddenFg}}">
+<sc-if value="{{allHidden}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></sc-if>
+{{hiddenLabel}}</div>
+<sc-if value="{{patientVisible}}">
+<button type="button" onClick="{{redactAll}}" style="height: 40px; padding: 0 14px; border: 1px solid #C9CFC8; background: #FFFFFF; color: #15201C; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">Hide all</button>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- ============ SAMPLES ============ -->
+<sc-if value="{{s.samples}}">
+<div style="padding: 24px 20px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Pick a sample bill</h2>
+<p style="margin: -6px 0 4px; font-size: 15px; color: #56625D">Made-up bills, so you can see how it works.</p>
+<sc-for list="{{sampleCards}}" as="c">
+<button type="button" onClick="{{c.open}}" style="display: flex; align-items: center; gap: 14px; padding: 16px; border: 1px solid #DCE0DA; background: #FFFFFF; border-radius: 16px; text-align: left; cursor: pointer; font: inherit; color: inherit">
+<div style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 14px; background: {{c.bg}}; color: {{c.fg}}; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{c.isHosp}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5h16v16"></path><path d="M12 8v6"></path><path d="M9 11h6"></path><path d="M10 21v-4h4v4"></path></svg></sc-if>
+<sc-if value="{{c.isPharm}}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-35 12 12.5)"></rect><path d="m10 8 4.5 6.5"></path></svg></sc-if>
+</div>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 16px">{{c.title}}</div>
+<div style="font-size: 13px; color: #56625D">{{c.sub}}</div>
+</div>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8C9690" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"></path></svg>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- ============ REVIEW ============ -->
+<sc-if value="{{s.review}}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Did we read it right?</h2>
+<p style="margin: 0; font-size: 15px; color: #56625D">Tick each line that matches your bill.</p>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px">
+<button type="button" aria-expanded="{{detailsOpen}}" onClick="{{toggleDetails}}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600; font-size: 14px">{{bill.sellerName}}</div><div style="font-size: 13px; color: #56625D">{{billMeta}}</div></div>
+<span style="font-size: 13px; font-weight: 600; color: #0E5E50">{{detailsLabel}}</span>
+</button>
+<sc-if value="{{detailsOpen}}">
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px">
+<div role="group" aria-label="Seller type" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: #ECEEEA; padding: 4px; border-radius: 10px">
+<button type="button" aria-pressed="{{isPharmacy}}" onClick="{{setPharmacy}}" style="height: 38px; border: 0; border-radius: 8px; background: {{pharmBg}}; color: #15201C; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">Pharmacy</button>
+<button type="button" aria-pressed="{{isHospital}}" onClick="{{setHospital}}" style="height: 38px; border: 0; border-radius: 8px; background: {{hospBg}}; color: #15201C; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">Hospital</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="mf-date" style="font-size: 12px; font-weight: 600; color: #3D4A45">Bill date</label>
+<input id="mf-date" type="date" value="{{bill.date}}" onChange="{{setDate}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 400 14px 'IBM Plex Sans', sans-serif; color: #15201C">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="mf-state" style="font-size: 12px; font-weight: 600; color: #3D4A45">State</label>
+<mf-select id="mf-state" value="{{bill.state}}" onChange="{{setBillState}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 6px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 400 14px 'IBM Plex Sans', sans-serif; color: #15201C">
+<sc-for list="{{states}}" as="st"><option value="{{st}}">{{st}}</option></sc-for>
+</mf-select>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{totalsOff}}">
+<div role="status" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: #FCF0D6; color: #6B4400; font-size: 13px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16v.01"></path></svg>
+<div>{{totalsMsg}}</div>
+</div>
+</sc-if>
+
+<sc-for list="{{lines}}" as="l">
+<div style="background: #FFFFFF; border: {{l.cardBorder}}; border-radius: 14px; overflow: hidden">
+<div style="padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #6A675C; background: #FBF8EF; border-radius: 4px; padding: 3px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.raw}}</div>
+<div style="font-weight: 600; font-size: 15px; line-height: 1.3">{{l.desc}}</div>
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: #3D4A45">{{l.calc}}</div>
+<sc-if value="{{l.matchOk}}">
+<div style="font-size: 12px; color: #56625D">{{l.comp}}</div>
+</sc-if>
+</div>
+<button type="button" aria-pressed="{{l.confirmed}}" aria-label="{{l.confirmAria}}" onClick="{{l.toggle}}" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; border: 2px solid {{l.tickBorder}}; background: {{l.tickBg}}; color: {{l.tickFg}}; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+</button>
+</div>
+
+<sc-if value="{{l.hasIssue}}">
+<div style="margin: 0 14px 10px; display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; background: {{l.issueBg}}; color: {{l.issueFg}}; font-size: 13px; font-weight: 500">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5"></path><path d="M12 16v.01"></path></svg>
+<div>{{l.issue}}</div>
+</div>
+</sc-if>
+
+<sc-if value="{{l.matchChoose}}">
+<div role="radiogroup" aria-label="Which medicine is this?" style="margin: 0 14px 12px; display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{l.cands}}" as="c">
+<button type="button" role="radio" aria-checked="{{c.on}}" onClick="{{c.pick}}" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 2px solid {{c.border}}; background: #FFFFFF; text-align: left; font: inherit; color: inherit; cursor: pointer">
+<span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid #56625D; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><sc-if value="{{c.on}}"><span style="width: 9px; height: 9px; border-radius: 50%; background: #0E5E50"></span></sc-if></span>
+<span style="min-width: 0"><span style="display: block; font-weight: 600; font-size: 14px">{{c.label}}</span><span style="display: block; font-size: 12px; color: #56625D">{{c.comp}}</span></span>
+</button>
+</sc-for>
+<button type="button" role="radio" aria-checked="{{l.noneOn}}" onClick="{{l.pickNone}}" style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; border: 2px solid {{l.noneBorder}}; background: #FFFFFF; text-align: left; font: 600 14px 'IBM Plex Sans', sans-serif; color: #15201C; cursor: pointer">
+<span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid #56625D; flex-shrink: 0; display: flex; align-items: center; justify-content: center"><sc-if value="{{l.noneOn}}"><span style="width: 9px; height: 9px; border-radius: 50%; background: #0E5E50"></span></sc-if></span>
+Neither. Skip the price check
+</button>
+</div>
+</sc-if>
+
+<div style="border-top: 1px solid #ECEEEA; display: flex">
+<button type="button" aria-expanded="{{l.editOpen}}" onClick="{{l.toggleEdit}}" style="flex: 1; height: 44px; border: 0; background: transparent; color: #0E5E50; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">{{l.editLabel}}</button>
+<div style="width: 1px; background: #ECEEEA"></div>
+<button type="button" onClick="{{l.del}}" style="flex: 1; height: 44px; border: 0; background: transparent; color: #56625D; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">Remove</button>
+</div>
+
+<sc-if value="{{l.editOpen}}">
+<div style="padding: 12px 14px 14px; border-top: 1px solid #ECEEEA; background: #FAFBF9; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="d-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Item name</label>
+<input id="d-{{l.id}}" type="text" value="{{l.desc}}" onChange="{{l.setDesc}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 10px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 15px 'IBM Plex Sans', sans-serif; color: #15201C">
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="q-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">{{l.qtyLabel}}</label>
+<input id="q-{{l.id}}" type="text" inputmode="decimal" value="{{l.qty}}" onChange="{{l.setQty}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="r-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Rate ₹</label>
+<input id="r-{{l.id}}" type="text" inputmode="decimal" value="{{l.rate}}" onChange="{{l.setRate}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="a-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Amount ₹</label>
+<input id="a-{{l.id}}" type="text" inputmode="decimal" value="{{l.amount}}" onChange="{{l.setAmount}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C; {{l.amountBorder}}">
+</div>
+</div>
+<sc-if value="{{l.isMed}}">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="m-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">MRP/{{l.pack}}</label>
+<input id="m-{{l.id}}" type="text" inputmode="decimal" value="{{l.mrp}}" onChange="{{l.setMrp}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="b-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Batch</label>
+<input id="b-{{l.id}}" type="text" value="{{l.batch}}" onChange="{{l.setBatch}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 400 13px 'IBM Plex Mono', monospace; color: #15201C">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="e-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Expiry</label>
+<input id="e-{{l.id}}" type="text" value="{{l.expiry}}" onChange="{{l.setExpiry}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border-radius: 8px; background: #FFFFFF; font: 400 13px 'IBM Plex Mono', monospace; color: #15201C; {{l.expiryBorder}}">
+</div>
+</div>
+</sc-if>
+<sc-if value="{{l.isStent}}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-size: 13px">
+<sc-for list="{{l.parts}}" as="p">
+<div><div style="font-size: 11px; font-weight: 600; color: #56625D">{{p.k}}</div><div style="font-weight: 500; color: {{p.fg}}">{{p.v}}</div></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+
+<button type="button" onClick="{{addLine}}" style="height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px dashed #8C9690; background: transparent; color: #3D4A45; border-radius: 14px; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>
+Add a missed line
+</button>
+</div>
+</sc-if>
+
+<!-- ============ ANALYSING ============ -->
+<sc-if value="{{s.analysing}}">
+<div style="padding: 120px 32px; display: flex; flex-direction: column; gap: 16px; text-align: center">
+<div style="font-weight: 600; font-size: 18px">{{progLabel}}</div>
+<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{prog}}" style="height: 6px; background: #DCE0DA; border-radius: 999px; overflow: hidden"><div style="height: 100%; width: {{prog}}%; background: #0E5E50; border-radius: 999px"></div></div>
+</div>
+</sc-if>
+
+<!-- ============ FINDINGS ============ -->
+<sc-if value="{{s.findings}}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="background: #15201C; color: #FFFFFF; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div><div style="font-size: 12px; color: #C4CEC9; font-weight: 600">May be refundable</div><div style="font-size: 24px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; letter-spacing: -0.02em">{{queryTotal}}</div></div>
+<div><div style="font-size: 12px; color: #C4CEC9; font-weight: 600">Could save next time</div><div style="font-size: 24px; font-weight: 700; font-family: 'IBM Plex Mono', monospace; letter-spacing: -0.02em; color: #8EE0C9">{{saveTotal}}</div></div>
+</div>
+<div style="font-size: 12px; color: #C4CEC9">{{billLine}}</div>
+</div>
+
+<div role="tablist" aria-label="Filter findings" style="display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px">
+<sc-for list="{{tabs}}" as="t">
+<button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="flex-shrink: 0; height: 38px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 999px; border: 1px solid {{t.border}}; background: {{t.bg}}; color: {{t.fg}}; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer; white-space: nowrap">
+<span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{t.dot}}"></span><span>{{t.label}}</span><span>{{t.count}}</span></button>
+</sc-for>
+</div>
+
+<sc-if value="{{noFindings}}">
+<div style="padding: 20px; border-radius: 14px; background: #FFFFFF; border: 1px solid #DCE0DA; font-size: 14px; color: #56625D; text-align: center">Nothing here for this bill.</div>
+</sc-if>
+
+<sc-for list="{{findings}}" as="f">
+<article style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px; overflow: hidden">
+<button type="button" aria-expanded="{{f.open}}" onClick="{{f.toggle}}" style="width: 100%; padding: 14px; display: flex; flex-direction: column; gap: 10px; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer">
+<div style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; background: {{f.bg}}; color: {{f.fg}}; font-size: 12px; font-weight: 700">
+<sc-if value="{{f.isBreach}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg></sc-if>
+<sc-if value="{{f.isGap}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.4"></path><path d="M12 17v.01"></path></svg></sc-if>
+<sc-if value="{{f.isPay}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8L3 12z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg></sc-if>
+{{f.badge}}</span>
+<span style="font-size: 12px; color: #56625D; font-weight: 600">{{f.where}}</span>
+</div>
+<div style="width: 100%; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px">
+<div style="min-width: 0">
+<div style="font-weight: 600; font-size: 15px; line-height: 1.3">{{f.title}}</div>
+<div style="font-size: 13px; color: #56625D; margin-top: 2px">{{f.short}}</div>
+</div>
+<div style="flex-shrink: 0; text-align: right">
+<div style="font-size: 11px; color: #56625D">{{f.amountKey}}</div>
+<div style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 600; color: {{f.fg}}">{{f.amount}}</div>
+</div>
+</div>
+</button>
+<sc-if value="{{f.open}}">
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 13px; color: #3D4A45">{{f.body}}</p>
+<dl style="margin: 0; padding: 10px 12px; border-radius: 10px; background: #F4F5F1; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 4px 10px; font-size: 12px">
+<sc-for list="{{f.meta}}" as="m"><dt style="color: #56625D">{{m.k}}</dt><dd style="margin: 0; color: #15201C; font-weight: 500">{{m.v}}</dd></sc-for>
+</dl>
+<div style="font-size: 12px; font-weight: 700; color: #56625D">{{f.cavHead}}</div>
+<ul style="margin: -6px 0 0; padding-left: 18px; font-size: 13px; color: #3D4A45; display: flex; flex-direction: column; gap: 3px">
+<sc-for list="{{f.caveats}}" as="c"><li>{{c}}</li></sc-for>
+</ul>
+</div>
+</sc-if>
+</article>
+</sc-for>
+
+<sc-if value="{{hasMore}}">
+<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px">
+<button type="button" aria-expanded="{{moreOpen}}" onClick="{{toggleMore}}" style="width: 100%; min-height: 52px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; background: transparent; text-align: left; font: 600 14px 'IBM Plex Sans', sans-serif; color: #15201C; cursor: pointer">
+{{moreLabel}}
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#56625D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{moreOpen}}">
+<div style="padding: 0 14px 6px">
+<sc-for list="{{moreItems}}" as="nt">
+<div style="padding: 10px 0; border-top: 1px solid #ECEEEA; font-size: 13px"><div style="font-weight: 600">{{nt.head}}</div><div style="color: #56625D">{{nt.text}}</div></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{isSample}}">
+<div style="font-size: 12px; color: #56625D; text-align: center">Sample data. Prices and codes are made up.</div>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- ============ LETTER ============ -->
+<sc-if value="{{s.letter}}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Your letter</h2>
+<p style="margin: 0; font-size: 15px; color: #56625D">Edit freely. You send it, not us.</p>
+</div>
+<sc-if value="{{hasLetter}}">
+<label for="mf-letter" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Letter text</label>
+<textarea id="mf-letter" value="{{letter}}" onChange="{{setLetter}}" style="height: 360px; box-sizing: border-box; width: 100%; padding: 14px; border: 1px solid #DCE0DA; border-radius: 14px; background: #FFFFFF; font: 400 13px/1.6 'IBM Plex Sans', sans-serif; color: #15201C; resize: vertical"></textarea>
+<button type="button" onClick="{{regenLetter}}" style="align-self: flex-start; height: 36px; padding: 0 4px; border: 0; background: transparent; color: #0E5E50; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">Undo my edits</button>
+</sc-if>
+<sc-if value="{{noLetter}}">
+<div style="padding: 20px; border-radius: 14px; background: #FFFFFF; border: 1px solid #DCE0DA; font-size: 14px; color: #3D4A45; text-align: center">Nothing to ask the seller about on this bill.</div>
+</sc-if>
+
+<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px">
+<button type="button" aria-expanded="{{routeOpen}}" onClick="{{toggleRoute}}" style="width: 100%; min-height: 56px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 0; background: transparent; text-align: left; font: inherit; color: inherit; cursor: pointer">
+<div><div style="font-weight: 600; font-size: 14px">What next</div><div style="font-size: 13px; color: #56625D">Billing desk first, then NPPA or 1915</div></div>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#56625D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{routeOpen}}">
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{routes}}" as="rt">
+<div style="display: flex; gap: 10px; align-items: flex-start">
+<div style="width: 22px; height: 22px; border-radius: 50%; background: #15201C; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0">{{rt.n}}</div>
+<div style="font-size: 13px"><div style="font-weight: 600">{{rt.head}}</div><div style="color: #56625D">{{rt.text}}</div></div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<!-- ============ KENDRA ============ -->
+<sc-if value="{{s.kendra}}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Find a Jan Aushadhi Kendra</h2>
+<p style="margin: 0; font-size: 15px; color: #56625D">Government generic medicine stores near you.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="mf-pin" style="font-size: 12px; font-weight: 600; color: #3D4A45">PIN code</label>
+<div style="display: flex; gap: 8px">
+<input id="mf-pin" type="text" inputmode="numeric" maxlength="6" value="{{pin}}" onChange="{{setPin}}" placeholder="560001" style="flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9CFC8; border-radius: 12px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; letter-spacing: 0.12em; color: #15201C">
+<button type="button" onClick="{{searchPin}}" style="height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: #0E5E50; color: #FFFFFF; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Search</button>
+</div>
+<sc-if value="{{pinError}}"><div role="alert" style="font-size: 13px; color: #A3261B">Enter a six-digit PIN code.</div></sc-if>
+</div>
+<sc-if value="{{hasKendras}}">
+<sc-for list="{{kendras}}" as="k">
+<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px; padding: 14px; display: flex; gap: 12px; align-items: center">
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 15px">{{k.name}}</div>
+<div style="font-size: 13px; color: #56625D">{{k.addr}}</div>
+<div style="font-size: 12px; color: #56625D; margin-top: 2px">{{k.dist}} · {{k.scope}}</div>
+</div>
+<a href="{{k.maps}}" target="_blank" rel="noopener" aria-label="Directions to {{k.name}}" style="width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #E3F0EC; color: #0E5E50; text-decoration: none">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"></path></svg>
+</a>
+</div>
+</sc-for>
+<div style="font-size: 12px; color: #56625D; text-align: center">Placeholder stores · Stock not guaranteed · Distances approximate</div>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- ============ SOURCES ============ -->
+<sc-if value="{{s.sources}}">
+<div style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
+<h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Where our prices come from</h2>
+<p style="margin: 0; font-size: 15px; color: #56625D">Every price is dated. Over 30 days old is marked stale.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px; padding: 0 14px">
+<sc-for list="{{sources}}" as="d">
+<div style="padding: 12px 0; border-bottom: 1px solid #ECEEEA; display: flex; gap: 10px; align-items: flex-start">
+<span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: {{d.dot}}; flex-shrink: 0; margin-top: 6px"></span>
+<div style="flex: 1; min-width: 0">
+<div style="font-weight: 600; font-size: 14px">{{d.name}}</div>
+<div style="font-size: 12px; color: #56625D">{{d.from}} · {{d.snap}}</div>
+</div>
+<span style="flex-shrink: 0; font-size: 12px; font-weight: 600; color: {{d.fg}}">{{d.status}}</span>
+</div>
+</sc-for>
+</div>
+<div style="font-size: 12px; color: #56625D; text-align: center">Code: Apache-2.0 · Data: under each source's terms</div>
+</div>
+</sc-if>
+
+<div style="margin: 4px 20px 20px; font-size: 11px; line-height: 1.5; color: #56625D; text-align: center">MediFair is an independent project. It is not affiliated with the Government of India, NPPA, PMBI or any hospital, pharmacy or manufacturer. It provides price information, not medical advice.</div>
+</div>
+
+<!-- ============ BOTTOM BARS ============ -->
+<sc-if value="{{showBar}}">
+<div style="flex-shrink: 0; padding: 12px 16px 16px; background: #FFFFFF; border-top: 1px solid #E3E6E1; display: flex; flex-direction: column; gap: 8px">
+<sc-if value="{{s.landing}}">
+<button type="button" onClick="{{goConsent}}" style="height: 52px; border: 0; border-radius: 14px; background: #0E5E50; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">Check my bill</button>
+<div style="display: flex; justify-content: space-between; gap: 4px">
+<button type="button" onClick="{{goSamples}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #0E5E50; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Try a sample</button>
+<button type="button" onClick="{{goKendra}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #3D4A45; font: 500 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Find a Kendra</button>
+<button type="button" onClick="{{goSources}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #3D4A45; font: 500 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Sources</button>
+</div>
+</sc-if>
+<sc-if value="{{s.consent}}">
+<button type="button" disabled="{{noConsent}}" onClick="{{goCapture}}" style="height: 52px; border: 0; border-radius: 14px; background: {{consentBtnBg}}; color: {{consentBtnFg}}; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">{{consentBtnLabel}}</button>
+</sc-if>
+<sc-if value="{{s.capture}}">
+<sc-if value="{{uploading}}">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>{{progLabel}}</span><span>{{prog}}%</span></div>
+<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{prog}}" style="height: 6px; background: #DCE0DA; border-radius: 999px; overflow: hidden"><div style="height: 100%; width: {{prog}}%; background: #0E5E50"></div></div>
+</sc-if>
+<sc-if value="{{canUpload}}">
+<button type="button" onClick="{{upload}}" style="height: 52px; border: 0; border-radius: 14px; background: #0E5E50; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">{{uploadLabel}}</button>
+</sc-if>
+</sc-if>
+<sc-if value="{{s.review}}">
+<button type="button" disabled="{{notAllConfirmed}}" onClick="{{analyse}}" style="height: 52px; border: 0; border-radius: 14px; background: {{checkBtnBg}}; color: {{checkBtnFg}}; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">{{checkLabel}}</button>
+</sc-if>
+<sc-if value="{{s.findings}}">
+<div style="display: grid; grid-template-columns: 3fr 2fr; gap: 8px">
+<button type="button" onClick="{{goLetter}}" style="height: 52px; border: 0; border-radius: 14px; background: #0E5E50; color: #FFFFFF; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Write letter</button>
+<button type="button" onClick="{{goKendra}}" style="height: 52px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Find Kendra</button>
+</div>
+</sc-if>
+<sc-if value="{{s.letter}}">
+<div style="display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 8px">
+<button type="button" onClick="{{share}}" style="height: 52px; border: 0; border-radius: 14px; background: #0E5E50; color: #FFFFFF; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Share</button>
+<button type="button" onClick="{{copyLetter}}" style="height: 52px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Copy</button>
+<button type="button" onClick="{{downloadPdf}}" style="height: 52px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">PDF</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{hasToast}}">
+<div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 100px; padding: 12px 14px; border-radius: 12px; background: #15201C; color: #FFFFFF; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,0.2)">{{toast}}</div>
+</sc-if>
+
+<sc-if value="{{confirmClear}}">
+<div style="position: absolute; inset: 0; background: rgba(15,22,19,0.5); display: flex; align-items: flex-end">
+<div role="dialog" aria-modal="true" aria-labelledby="mf-clear-h" style="width: 100%; background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 22px 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 id="mf-clear-h" style="margin: 0; font-size: 20px">Clear this bill?</h2>
+<p style="margin: 0 0 6px; font-size: 14px; color: #56625D">Removes the photo, lines and report from this phone.</p>
+<button type="button" onClick="{{doClear}}" style="height: 52px; border: 0; border-radius: 14px; background: #A3261B; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">Clear bill</button>
+<button type="button" onClick="{{cancelClear}}" style="height: 48px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Cancel</button>
+</div>
+</div>
+</sc-if>
+
+</div></template></body></html>

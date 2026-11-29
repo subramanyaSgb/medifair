@@ -1,0 +1,12 @@
+html, body { margin: 0; height: 100%; background: #e7eae6; }
+#app { width: min(100%, 360px); height: 100vh; height: 100dvh; margin: 0 auto; }
+:focus-visible { outline: 3px solid #0e5e50; outline-offset: 2px; }
+@media print {
+  header, button, #app svg { display: none !important; }
+  #app, #app > div, #app > div > div { width: 100% !important; height: auto !important; overflow: visible !important; }
+  #app textarea { display: none; }
+  body { background: white; }
+  #app { display: none; }
+  #print-letter { display: block; white-space: pre-wrap; font: 12pt/1.5 sans-serif; }
+}
+@media screen { #print-letter { display: none; } }
