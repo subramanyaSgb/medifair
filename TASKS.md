@@ -1,0 +1,145 @@
+﻿# MediFair completion checklist
+
+This is the delivery checklist for a working application based on MF-PRD-001 and MF-TRD-001. Checked items are implemented. Each unchecked item needs implementation or recorded verification before the relevant release.
+
+## Foundation and interface
+
+- [x] Public GitHub repository, Apache-2.0 licence, local setup and CI.
+- [x] Implement the supplied eight-screen mobile prototype.
+- [x] Publish the sample application on Vercel.
+- [x] Adapt the interface for mobile, tablet and desktop browsers.
+- [ ] Review every screen at 320, 360, 390, 768, 1024 and 1440 pixels, including long names and validation errors.
+- [ ] Keyboard navigation, modal focus management, screen-reader announcements, contrast and 200% zoom verification.
+- [ ] Clear loading, empty, offline, retry and error states for real services.
+- [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
+- [ ] Decide and document the production UI/API boundary. Move production price decisions into shared server-side deterministic services.
+- [ ] Retire the older classic UI after production parity is verified.
+
+## Capture and consent · FR-01–06
+
+- [ ] Real camera and file selection for JPEG, PNG, supported HEIC and PDFs.
+- [ ] Enforce five-page and eight-MB-per-file limits with content verification.
+- [ ] Show the actual processing and retention notice before any upload, with an unticked consent checkbox.
+- [ ] Crop, orient, resize to approximately 1600 pixels and redact in the browser.
+- [ ] Burn redactions into pixels, strip metadata and preview the exact outgoing image.
+- [ ] Support PDF page previews and per-page redaction.
+- [ ] Upload progress, cancellation and recoverable network failures.
+- [ ] Reject unsupported documents and handwritten prescriptions clearly.
+- [x] Keep sample flows available without paid API access.
+
+## Extraction and review · FR-10–15
+
+- [ ] Configure server-side OpenAI credentials and verified model IDs.
+- [ ] Strict extraction schema, inline image calls, store disabled and bounded output.
+- [ ] Extract bill date, state, seller type, quantities, pack, batch, expiry, MRP, rate, discount, tax and totals.
+- [ ] Exclude patient and doctor details from returned fields and logs.
+- [ ] Validate arithmetic, line counts, totals and dates.
+- [ ] One targeted retry for unreadable or inconsistent fields.
+- [ ] Bind real extraction to editable review cards with original image crops.
+- [ ] Add/delete missed or incorrect lines and reset confirmation after edits.
+- [ ] Reject unconfirmed lines at the production API boundary.
+- [ ] Handle multi-page summary/detail duplication and partial extraction failures.
+
+## Reference data
+
+- [ ] Verify PMBI product-list and Kendra reuse permissions and record the outcome.
+- [ ] Verify a licensed brand-to-composition source and its available fields.
+- [ ] Verify NPPA formulation ceilings, device orders and applicable tax treatment from official documents.
+- [ ] Store source URL, notification, effective interval, snapshot date, licence and hash for reference records.
+- [ ] Build validated read-only SQLite reference snapshots.
+- [ ] Validate row counts, missing fields, duplicates, units and source integrity before publication.
+- [ ] Retain the previous valid snapshot after fetch or validation failures.
+- [ ] Publish ingestion changes through reviewable pull requests.
+- [ ] Show stale data and disable expired or unsupported rules.
+- [ ] Schedule refreshes and alert on failures.
+
+## Matching and price rules · FR-20–36
+
+- [ ] Preserve brand suffixes and parse strength, salt form, route, release type and pack size.
+- [ ] Exact matching first, guarded candidate selection and explicit abstention on ambiguity.
+- [ ] Resolve pack quantity versus loose-unit quantity without guessing.
+- [ ] Use decimal arithmetic and a calibrated rounding tolerance.
+- [ ] Printed MRP and pro-rata cut-strip checks with verified legal basis.
+- [ ] Scheduled-formulation ceilings using the bill-date reference and applicable GST.
+- [ ] Stent caps and missing stent particulars.
+- [ ] Knee-component caps with effective-date and expiry guards.
+- [ ] Anti-cancer revised-MRP advisory and official lookup link.
+- [ ] Manufacturing-date/GST-change advisory where verified.
+- [ ] Show no price claim when identity, units or reference coverage are uncertain.
+
+## Savings and clinical review · FR-40–44
+
+- [ ] Match every ingredient, strength, salt form, dosage form, route and release type.
+- [ ] Implement and clinically review Tier A suppression and Tier B/C wording.
+- [ ] Exclude zero/unnotified prices and incompatible products.
+- [ ] Show paid price, reference price, units, billed-quantity saving, product code and snapshot.
+- [ ] Compute totals using only eligible exact matches.
+- [ ] Keep prescriber guidance and stock availability wording visible.
+
+## Hospital checks · FR-50–55
+
+- [ ] Reconcile totals with discounts, taxes and rounding.
+- [ ] Limit duplicate flags to eligible once-per-day or once-per-stay charges.
+- [ ] Compare room days with stay dates and document day-count assumptions.
+- [ ] Identify non-itemised bills as an advisory.
+- [ ] Verify Karnataka requirements and check applicable missing particulars.
+- [ ] Stretch only — optional CGHS/PM-JAY comparison with explicit benchmark wording.
+
+## Findings, letters and reports · FR-60–66
+
+- [x] Sample findings, filters, expansion and editable clarification letter.
+- [ ] Production findings with rule, source link, notification, effective date, snapshot and caveats.
+- [ ] Severity communicated by text and icon alongside colour.
+- [ ] Generate letters from revalidated confirmed data with appropriate request sections.
+- [ ] Verify current complaint routes and supporting links.
+- [ ] Generate downloadable PDF reports with source citations and print QA.
+- [ ] Share files through Web Share with download/copy fallbacks.
+- [ ] Verify clearing removes images, drafts, results, object URLs and pending work.
+
+## Kendra finder and platform · FR-70–75
+
+- [ ] Replace example Kendras with verified PIN/district records.
+- [ ] Exclude contact-person names during ingestion.
+- [ ] Directions links and honest distance/stock wording.
+- [ ] Publish actual data-source licences, freshness and permission status.
+- [ ] Installable PWA with offline shell and bill-data cache exclusions.
+- [ ] English wording review and native-speaker-reviewed Hindi/Kannada localisation.
+- [ ] Format money consistently and keep medicine names/citations intact.
+
+## Security, costs and operations
+
+- [ ] In-memory upload processing and request/body/log redaction throughout the hosting stack.
+- [ ] Bot verification, per-client and global quotas, concurrency and token limits.
+- [ ] Spend controls, usage visibility and an upload kill switch.
+- [ ] Secrets confined to deployment configuration and secret scanning enabled.
+- [ ] Validate origin policy, security headers, MIME handling and prompt-injection defenses.
+- [ ] Verify Vercel payload, timeout, memory and regional constraints for the real extraction pipeline.
+- [ ] Health reporting for source freshness, disabled rules and upstream availability.
+- [ ] Scrubbed error monitoring, deployment rollback and uptime checks.
+- [ ] Dependency updates and production configuration documentation.
+
+## Evaluation and release
+
+- [ ] Unit, property, replay, API, reference-data and end-to-end suites for production behavior.
+- [ ] Test rounding boundaries, revisions, unmatched lines, Tier A suppression and legitimate repeats.
+- [ ] Synthetic golden set with ground truth and blur, skew and faded-bill variants.
+- [ ] Evaluate any consented private bills outside the public repository.
+- [ ] Publish measured recall, match precision, false flags, abstention, cost and latency.
+- [ ] Calibrate PRD targets against measured results.
+- [ ] Verify mobile performance budgets and WCAG 2.2 AA.
+- [ ] Test Android Chrome, desktop Chrome/Edge/Firefox and iOS Safari.
+- [ ] Confirm permission and clinical-review release prerequisites.
+- [ ] Finish all eight contest stage records, traceability and model-decision log.
+- [ ] Record actual regressions and fixes with review evidence.
+- [ ] Confirm workshop date and submission deadline.
+- [ ] Tag a release, document setup and known limits, and verify the judge-facing URL.
+
+## Delivery order
+
+1. Responsive interface and usable sample workflow.
+2. Real capture, redaction and confirmed extraction.
+3. Verified reference snapshots, strict matching and production rules.
+4. Savings, hospital checks, Kendra search and reports.
+5. Security, evaluation, accessibility and release evidence.
+
+The existing deployment is a synthetic demonstration. Completion of the unchecked production items is required before presenting results from real bills as verified comparisons.

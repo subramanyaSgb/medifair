@@ -65,10 +65,14 @@ def test_mobile_review_edit_findings_letter_and_clear(base_url):
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == 360
         browser.close()
 
-def test_prototype_bill_journey(base_url):
+@pytest.mark.parametrize("width", [360, 768, 1440])
+def test_prototype_bill_journey(base_url, width):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
-        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page = browser.new_page(viewport={"width": width, "height": 800})
+        page.goto(base_url)
+        assert page.locator("#app").bounding_box()["width"] == min(width, 1200)
+        assert page.evaluate("document.body.scrollWidth") == width
         page.goto(base_url)
         page.get_by_role("button", name="Try a sample").click()
         page.get_by_role("button", name=re.compile("Hospital bill")).click()

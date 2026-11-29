@@ -12,6 +12,8 @@ Open **Try a sample** and select **Hospital bill**. Review the original line tex
 
 The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** demonstrates consent, capture and redaction with a fictional receipt. **Find a Kendra** illustrates a PIN search using sample locations. Product references, prices and locations in this milestone are synthetic.
 
+The [full completion checklist](TASKS.md) tracks the remaining production work and release criteria.
+
 ## Run locally
 
 Use Python 3.12 or later and Git. From a terminal:

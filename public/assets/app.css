@@ -10,3 +10,30 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
   #print-letter { display: block; white-space: pre-wrap; font: 12pt/1.5 sans-serif; }
 }
 @media screen { #print-letter { display: none; } }
+
+/* Mobile uses the supplied artboard spacing; larger screens share its typography and palette. */
+#app { width: min(100%, 1200px); }
+@media (min-width: 700px) {
+  .app-header > div { padding-inline: 32px !important; }
+  .app-header > div:first-child { height: 72px !important; }
+  .screen { padding: 32px !important; max-width: 880px; margin-inline: auto; }
+  .screen h1, .screen h2 { font-size: 30px !important; }
+  .action-bar { padding: 16px 32px !important; align-items: center; }
+  .action-bar > button, .action-bar > div { width: min(100%, 560px); box-sizing: border-box; }
+  .screen-landing { display: grid !important; grid-template-columns: 1fr 1fr; gap: 32px !important; align-items: center; }
+  .screen-landing > div:first-child { height: 240px !important; grid-row: span 2; }
+  .screen-landing > div:last-child { grid-column: 1 / -1; }
+  .screen-review, .screen-findings, .screen-samples, .screen-sources { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .screen-review > div:first-child, .screen-review > div:nth-child(2),
+  .screen-findings > div:first-child, .screen-findings > div[role="tablist"],
+  .screen-sources > div:first-child, .screen-samples > h2, .screen-samples > p { grid-column: 1 / -1; }
+  .screen-review > *, .screen-findings > *, .screen-sources > * { min-width: 0; }
+  .screen-letter, .screen-consent, .screen-capture, .screen-kendra { max-width: 700px; }
+  .screen-letter textarea { height: 420px !important; font-size: 15px !important; }
+  #app [role="dialog"] { max-width: 480px; border-radius: 20px !important; box-sizing: border-box; margin: auto; }
+}
+@media (min-width: 1200px) {
+  #app { border-inline: 1px solid #dce0da; box-sizing: border-box; }
+  .screen { max-width: 1000px; }
+  .screen-letter, .screen-consent, .screen-capture, .screen-kendra { max-width: 700px; }
+}

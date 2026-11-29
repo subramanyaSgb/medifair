@@ -1,7 +1,7 @@
 // Bind the exported layout to the review state without loading the design editor.
 const screenTemplate = document.getElementById("bill-screen").content.firstElementChild;
 const attributeNames = {
-  for: "htmlFor", tabindex: "tabIndex", maxlength: "maxLength", inputmode: "inputMode",
+  class: "className", for: "htmlFor", tabindex: "tabIndex", maxlength: "maxLength", inputmode: "inputMode",
   onclick: "onClick", onchange: "onChange", oninput: "onInput", onkeydown: "onKeyDown",
   "stroke-width": "strokeWidth", "stroke-linecap": "strokeLinecap",
   "stroke-linejoin": "strokeLinejoin", "fill-rule": "fillRule", "clip-rule": "clipRule"
