@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+:root {
+  color: #182b2a;
+  background: #f7faf8;
+  font: 100%/1.55 system-ui, sans-serif;
+  --teal: #07584f;
+  --line: #d5e2dc;
+}
+body { margin: 0; }
+[hidden] { display: none !important; }
+.container { width: min(100% - 2rem, 67rem); margin-inline: auto; }
+.site-header, footer { background: #fff; border-block-end: 1px solid var(--line); }
+.header-inner, .section-heading, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.header-inner { min-height: 4.25rem; justify-content: space-between; }
+.brand { display: inline-flex; align-items: center; gap: .5rem; font-size: 1.3rem; font-weight: 800; text-decoration: none; }
+.brand span { background: var(--teal); color: white; line-height: 1.1; border-radius: .55rem; padding: .1rem .45rem; }
+a { color: var(--teal); }
+h1, h2, h3, p { margin: 0 0 .7rem; }
+h1 { font-size: clamp(2.6rem, 6vw, 4.8rem); max-width: 13ch; line-height: .99; letter-spacing: -.061em; }
+h2 { font-size: clamp(1.6rem, 4vw, 2.4rem); line-height: 1.12; letter-spacing: -.035em; }
+h3 { font-size: 1.17rem; line-height: 1.2; }
+.hero { background: #e1efe8; border-radius: 1.5rem; padding: clamp(1.2rem, 5vw, 3.5rem); margin-block: 1.5rem 2.5rem; }
+.hero, .review-grid { display: grid; gap: 1.5rem; align-items: start; }
+.lead { max-width: 44ch; margin-block: 1.1rem 1.5rem; }
+.eyebrow { color: var(--teal); font-size: .9rem; font-weight: 750; }
+.preview, .sample, fieldset, .finding { background: white; border: 1px solid var(--line); border-radius: .9rem; padding: 1.1rem; min-width: 0; }
+.preview { box-shadow: 0 .6rem 1.7rem #17382c0a; }
+.receipt-title, .receipt-note { font-weight: 700; }
+.receipt-note { background: #fff3dd; color: #69430a; border-radius: .4rem; padding: .5rem .65rem; margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: .5rem; border-top: 1px dashed var(--line); padding-block: .42rem; }
+dd { margin: 0; font-weight: 700; }
+button, .button { display: inline-flex; align-items: center; justify-content: center; font: inherit; font-weight: 650; padding: .55rem .92rem; min-height: 2.75rem; border-radius: .6rem; text-decoration: none; cursor: pointer; }
+.primary { background: var(--teal); color: #fff; border: 1px solid var(--teal); }
+.secondary { background: white; border: 1px solid #79968a; color: var(--teal); }
+button:hover, .button:hover { filter: brightness(.92); }
+:focus-visible { outline: 3px solid #a24d09; outline-offset: 3px; }
+.section { margin-block: 2rem; scroll-margin-top: 1rem; }
+.section-heading { justify-content: space-between; margin-bottom: .65rem; }
+.samples { display: grid; gap: .8rem; margin-top: 1rem; }
+.sample { display: flex; flex-direction: column; align-items: start; }
+.sample button { margin-top: auto; }
+.receipt-items { padding-inline-start: 1.1rem; overflow-wrap: anywhere; }
+.receipt-items li + li { margin-top: .45rem; }
+.fields { display: grid; gap: .7rem; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: .25rem .7rem; }
+fieldset { margin: 0 0 .8rem; }
+legend, label { font-weight: 650; font-size: .92rem; }
+input:not([type="checkbox"]), select, textarea { display: block; width: 100%; min-height: 2.65rem; font: inherit; font-weight: 400; background: #fff; color: inherit; border: 1px solid #79968a; border-radius: .4rem; padding: .35rem .5rem; }
+.check { min-height: 2.75rem; display: flex; align-items: center; gap: .45rem; }
+.check input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--teal); }
+.status { color: #7a410c; font-weight: 700; }
+.status:empty { display: none; }
+.finding { margin-block: .65rem; overflow-wrap: anywhere; }
+.finding-tag, .source-note { font-size: .875rem; color: var(--teal); }
+.finding-tag { font-weight: 800; }
+.finding[data-category="Rule breach"] .finding-tag { color: #8a321f; }
+.finding[data-category="Transparency gap"] .finding-tag { color: #6f480d; }
+#draft, #letter-panel { margin-top: 1rem; }
+textarea { margin-block: .5rem; }
+footer { border-block-start: 1px solid var(--line); padding-block: 1.2rem; color: #43534d; font-size: .875rem; }
+@media (min-width: 47rem) {
+  .hero { grid-template-columns: 1.4fr 1fr; align-items: center; }
+  .samples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .review-grid { grid-template-columns: 1fr 1.6fr; }
+  .bill-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

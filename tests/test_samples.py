@@ -55,13 +55,16 @@ def test_confirmed_sample_has_expected_findings(sample_id, rule_ids):
 
 def test_price_tolerance_includes_exact_boundary_and_requires_match():
     bill = confirm(sample("pharmacy")["bill"])
+    bill["printed_total"] = None
     line = bill["lines"][0]
     line["quantity"], line["amount"], line["printed_mrp"] = 1, 101.5, 100
     assert "MRP-001" not in {x["rule_id"] for x in analyze("pharmacy", bill).json()["findings"]}
     line["amount"] = 101.51
     assert "MRP-001" in {x["rule_id"] for x in analyze("pharmacy", bill).json()["findings"]}
     line["description"] = "Unknown product"
-    assert not analyze("pharmacy", bill).json()["findings"]
+    report = analyze("pharmacy", bill).json()
+    assert report["unmatched"] == [1]
+    assert all(item["line_no"] != 1 for item in report["findings"])
 
 
 def test_letter_is_built_from_rechecked_data():

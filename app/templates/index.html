@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Review a pharmacy or hospital bill with MediFair's sample bill checker.">
+  <title>MediFair · Medicine bill checker</title>
+  <link rel="stylesheet" href="/static/site.css">
+  <script src="/static/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header"><div class="container header-inner">
+    <a class="brand" href="/" aria-label="MediFair home"><span aria-hidden="true">+</span>MediFair</a>
+    <a href="#sources">Data sources</a>
+  </div></header>
+  <main class="container">
+    <section id="intro" class="hero">
+      <div>
+        <p class="eyebrow">Medicine bill checker</p>
+        <h1>Make sense of your medicine bill.</h1>
+        <p class="lead">Review what you paid, check for possible price discrepancies, and draft a letter if you need clarification.</p>
+        <a class="button primary" href="#samples">Try a sample bill</a>
+      </div>
+      <aside class="preview" aria-label="Example price comparison">
+        <p class="eyebrow">Example receipt</p>
+        <p class="receipt-title">Monthly pharmacy bill</p>
+        <dl>
+          <div><dt>Amount charged</dt><dd>₹120.00</dd></div>
+          <div><dt>Printed pack price</dt><dd>₹100.00</dd></div>
+        </dl>
+        <p class="receipt-note"><span aria-hidden="true">⚑</span> Possible discrepancy</p>
+      </aside>
+    </section>
+    <section id="samples" class="section" aria-labelledby="samples-heading">
+      <h2 id="samples-heading">Choose a sample bill</h2>
+      <p>Explore the checker with fictional bills and prices. Real bill uploads are unavailable in this demo.</p>
+      <div id="sample-list" class="samples"></div>
+    </section>
+    <section id="workspace" class="section" hidden aria-labelledby="review-heading">
+      <div class="section-heading">
+        <div><p class="eyebrow" id="sample-name"></p><h2 id="review-heading" tabindex="-1">Review bill lines</h2></div>
+        <button id="clear" type="button" class="secondary">Clear this bill</button>
+      </div>
+      <p>Compare the editable lines with the sample receipt. Confirm each line you want to check.</p>
+      <div class="review-grid">
+        <aside id="receipt" class="preview" aria-label="Original sample receipt"></aside>
+        <form id="review">
+          <div class="fields bill-fields">
+            <label>Bill date <input name="bill_date" type="date" required></label>
+            <label>State <input name="state" maxlength="64"></label>
+            <label>Printed total (₹) <input name="printed_total" type="number" min="0" max="1000000" step="0.01"></label>
+          </div>
+          <div id="lines"></div>
+          <div class="actions">
+            <button id="add" type="button" class="secondary">Add a line</button>
+            <button type="submit" class="primary">Check confirmed lines</button>
+          </div>
+        </form>
+      </div>
+    </section>
+    <p id="status" class="status" role="status"></p>
+    <section id="results" class="section" hidden aria-labelledby="results-heading">
+      <h2 id="results-heading" tabindex="-1">Price findings</h2>
+      <p id="results-summary"></p>
+      <div id="findings"></div>
+      <div id="letter-panel" hidden>
+        <label for="letter"><strong>Editable clarification letter</strong></label>
+        <textarea id="letter" rows="12" autocomplete="off"></textarea>
+        <button type="button" id="download" class="secondary">Download letter</button>
+      </div>
+      <button type="button" id="draft" class="secondary">Draft a clarification letter</button>
+    </section>
+    <section id="sources" class="section">
+      <h2>Data sources</h2>
+      <p id="source-copy">The demo uses fictional reference prices.</p>
+    </section>
+  </main>
+  <footer><div class="container">MediFair is an independent project. It is not affiliated with the Government of India, NPPA, PMBI or any hospital, pharmacy or manufacturer. It provides price information, not medical advice.</div></footer>
+
+  <template id="line-template">
+    <fieldset>
+      <legend></legend>
+      <label>Description <input name="description" required maxlength="160"></label>
+      <div class="fields">
+        <label>Quantity <input name="quantity" type="number" min="1" max="10000" step="1" required></label>
+        <label>Amount paid (₹) <input name="amount" type="number" min="0" max="1000000" step="0.01" required></label>
+        <label>Printed pack MRP (₹) <input name="printed_mrp" type="number" min="0" max="1000000" step="0.01"></label>
+        <label>Units in pack <input name="pack_size" type="number" min="1" max="10000" step="1"></label>
+        <label>Category <select name="section"><option value="medicine">Medicine</option><option value="room">Room</option><option value="other">Other</option></select></label>
+        <label>Service date <input name="service_date" type="date"></label>
+      </div>
+      <label class="check"><input name="loose" type="checkbox"> Quantity counts loose units</label>
+      <div class="actions">
+        <label class="check confirm"><input name="confirmed" type="checkbox"> Confirm this line</label>
+        <button class="secondary remove" type="button">Delete line</button>
+      </div>
+    </fieldset>
+  </template>
+</body>
+</html>
