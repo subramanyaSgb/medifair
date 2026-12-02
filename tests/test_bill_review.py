@@ -77,5 +77,5 @@ def test_review_rejects_invalid_amounts():
 
 def test_release_metadata():
     result = client.get("/healthz").json()
-    assert result["version"] == "0.2.2"
+    assert result["version"] == "0.2.3"
     assert result["price_references_verified"] is False

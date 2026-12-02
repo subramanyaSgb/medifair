@@ -10,3 +10,6 @@ Before enabling real price findings, ingest verified official references with ef
 
 
 The Kendra screen links to PMBI's [official live locator](https://janaushadhi.gov.in/locate-kendra). MediFair does not currently ingest its store records. The site's direct listing endpoint returned HTTP 500 during the 2026-12-02 integration check; its reuse terms remain unverified. No distance, address or stock is inferred.
+
+
+The app's Sources screen previously labelled fictional Jan Aushadhi/NPPA snapshots as current. This was inaccurate. It now distinguishes the synthetic sample fixtures, OCR.space processing, the external PMBI Kendra locator link, and official price datasets that have not been integrated. No production medicine price claim should rely on the sample references.

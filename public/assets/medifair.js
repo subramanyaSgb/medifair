@@ -368,14 +368,16 @@ class Component extends React.Component {
       if (!/^\d{6}$/.test(S.pin)) { self.setState({ pinError: true, kendras: null }); return; }
       self.setState({ pinError: false, officialPin: S.pin });
     };
-    var ok = ['Current', '#0B5246', '#14806C'], stale = ['Stale', '#7A4E00', '#C98A12'], rev = ['In review', '#56625D', '#9AA39E'];
+    var demo = ['Sample only', '#7A4E00', '#C98A12'];
+    var pending = ['Not integrated', '#56625D', '#9AA39E'];
+    var link = ['Official link', '#0B5246', '#14806C'];
     v.sources = [
-      { name: 'Jan Aushadhi prices', from: 'PMBI', snap: SNAP.ja, st: ok },
-      { name: 'Ceiling prices', from: 'NPPA', snap: SNAP.nppa, st: ok },
-      { name: 'Stent and knee caps', from: 'NPPA Gazette', snap: SNAP.dev, st: ok },
-      { name: 'Kendra locator', from: 'Official PMBI website', snap: 'Live lookup', st: rev },
-      { name: 'Brand to composition', from: 'NRCeS (candidate)', snap: 'licence pending', st: rev },
-      { name: 'Clinical safety tiers', from: 'MediFair', snap: 'clinician review pending', st: rev }
+      { name: 'Sample bills and reference prices', from: 'Fictional MediFair fixtures', snap: 'Not for real bill findings', st: demo },
+      { name: 'Uploaded bill text', from: 'OCR.space', snap: 'Sent only after redaction and consent', st: link },
+      { name: 'Kendra listings', from: 'PMBI locator opens separately', snap: 'Store records are not imported', st: link },
+      { name: 'Jan Aushadhi product prices', from: 'PMBI', snap: 'No verified snapshot in MediFair', st: pending },
+      { name: 'Ceiling prices and device caps', from: 'NPPA', snap: 'No verified snapshot in MediFair', st: pending },
+      { name: 'Brand matching and clinical tiers', from: 'Pending review', snap: 'Not available for uploaded bills', st: pending }
     ].map(function (d) { return Object.assign(d, { status: d.st[0], fg: d.st[1], dot: d.st[2] }); });
 
     v.states = STATES;

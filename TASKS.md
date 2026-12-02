@@ -176,3 +176,9 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [ ] Show verified store code, address, PIN and district inside MediFair. The official website endpoint currently returns HTTP 500 to direct search requests; verify reuse terms and a dependable feed first.
 - [ ] Provide directions for the user's selected verified store address.
 - [ ] Record the official feed's licence, update time and refresh behavior; retest on mobile.
+
+
+### Source disclosure correction
+- [x] Remove false ?current? labels for PMBI and NPPA sample prices.
+- [x] Label sample fixtures, OCR processing and official locator link accurately.
+- [ ] Import and validate licensed official price records before marking any price source current.
