@@ -36,8 +36,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Validate arithmetic, line counts, totals and dates.
 - [ ] One targeted retry for unreadable or inconsistent fields.
 - [ ] Bind real extraction to editable review cards with original image crops.
-- [ ] Add/delete missed or incorrect lines and reset confirmation after edits.
-- [ ] Reject unconfirmed lines at the production API boundary.
+- [x] Add/delete missed or incorrect lines and reset confirmation after edits.
+- [x] Reject unconfirmed lines at the production bill-review API boundary.
 - [ ] Handle multi-page summary/detail duplication and partial extraction failures.
 
 ## Reference data
@@ -102,7 +102,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Exclude contact-person names during ingestion.
 - [ ] Directions links and honest distance/stock wording.
 - [ ] Publish actual data-source licences, freshness and permission status.
-- [ ] Installable PWA with offline shell and bill-data cache exclusions.
+- [x] Installable PWA with offline shell and bill-data cache exclusions.
 - [ ] English wording review and native-speaker-reviewed Hindi/Kannada localisation.
 - [ ] Format money consistently and keep medicine names/citations intact.
 
@@ -174,6 +174,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Remove fictional Kendra cards, invented distances, and unverified stock claims.
 - [x] Validate PIN input and link to PMBI's live official Kendra locator.
 - [ ] Show verified store code, address, PIN and district inside MediFair. The official website endpoint currently returns HTTP 500 to direct search requests; verify reuse terms and a dependable feed first.
+  - PMBI copyright page requires permission before reproducing portal material; its live listing endpoint returned HTTP 500 on 2026-12-02. Third-party listings for 560100 exist, but reuse rights and official accuracy are unverified.
 - [ ] Provide directions for the user's selected verified store address.
 - [ ] Record the official feed's licence, update time and refresh behavior; retest on mobile.
 
@@ -187,3 +188,9 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 ### PWA navigation correction
 - [x] Add browser history entries for app screens so the Android back gesture returns to the previous screen.
 - [x] Clear stored in-memory navigation snapshots when a bill is cleared.
+## Release blockers requiring an external decision
+
+- [ ] PMBI written permission to reproduce official Kendra records and a supported feed/export. A ready-to-send request is in `docs/PMBI_DATA_PERMISSION_REQUEST.md`; do not ingest official records until permission is recorded.
+- [ ] Clinical reviewer for medicine substitution tiers and patient-facing wording.
+- [ ] Licensed brand-to-composition source with permission to store and publish derived matches.
+- [ ] Physical Android/iPhone install and accessibility checks by device testers.
