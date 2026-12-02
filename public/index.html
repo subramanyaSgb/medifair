@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediFair - Medicine bill checker</title>
-<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.1">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.2">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/release.js?v=0.2.1"></script><script defer src="/assets/pwa.js?v=0.2.1"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.1"></script><script defer src="/assets/medifair.js?v=0.2.1"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
+<script defer src="/assets/release.js?v=0.2.2"></script><script defer src="/assets/pwa.js?v=0.2.2"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.2"></script><script defer src="/assets/medifair.js?v=0.2.2"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -478,7 +478,7 @@ Add a missed line
 <div class="screen screen-kendra" style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
 <div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
 <h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Find a Jan Aushadhi Kendra</h2>
-<p style="margin: 0; font-size: 15px; color: #56625D">Government generic medicine stores near you.</p>
+<p style="margin: 0; font-size: 15px; color: #56625D">Search the official PMBI directory by PIN.</p>
 </div>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <label for="mf-pin" style="font-size: 12px; font-weight: 600; color: #3D4A45">PIN code</label>
@@ -488,20 +488,13 @@ Add a missed line
 </div>
 <sc-if value="{{pinError}}"><div role="alert" style="font-size: 13px; color: #A3261B">Enter a six-digit PIN code.</div></sc-if>
 </div>
-<sc-if value="{{hasKendras}}">
-<sc-for list="{{kendras}}" as="k">
-<div style="background: #FFFFFF; border: 1px solid #DCE0DA; border-radius: 14px; padding: 14px; display: flex; gap: 12px; align-items: center">
-<div style="flex: 1; min-width: 0">
-<div style="font-weight: 600; font-size: 15px">{{k.name}}</div>
-<div style="font-size: 13px; color: #56625D">{{k.addr}}</div>
-<div style="font-size: 12px; color: #56625D; margin-top: 2px">{{k.dist}} · {{k.scope}}</div>
+<sc-if value="{{hasOfficialPin}}">
+<div class="official-locator-card">
+<h3>Check official Kendra listings</h3>
+<p>Your PIN: <strong>{{officialPin}}</strong>. The PMBI locator is the source for current store codes and addresses. Enter this PIN there to see its results.</p>
+<a href="https://janaushadhi.gov.in/locate-kendra" target="_blank" rel="noopener noreferrer">Open PMBI Kendra locator ?</a>
+<p>Choose a store on the official site, then use its address in your maps app for directions. Call ahead to confirm opening hours and stock. Distance and stock are not verified by MediFair.</p>
 </div>
-<a href="{{k.maps}}" target="_blank" rel="noopener" aria-label="Directions to {{k.name}}" style="width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #E3F0EC; color: #0E5E50; text-decoration: none">
-<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"></path></svg>
-</a>
-</div>
-</sc-for>
-<div style="font-size: 12px; color: #56625D; text-align: center">Placeholder stores · Stock not guaranteed · Distances approximate</div>
 </sc-if>
 </div>
 </sc-if>

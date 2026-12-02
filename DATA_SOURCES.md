@@ -7,3 +7,6 @@
 The demo uses fictional product names, prices and reference identifiers. The data source list is also available at `/api/v1/sources`.
 
 Before enabling real price findings, ingest verified official references with effective dates, source links, notification numbers, coverage and reuse terms. PMBI product and Kendra reuse permissions and clinical review are pending.
+
+
+The Kendra screen links to PMBI's [official live locator](https://janaushadhi.gov.in/locate-kendra). MediFair does not currently ingest its store records. The site's direct listing endpoint returned HTTP 500 during the 2026-12-02 integration check; its reuse terms remain unverified. No distance, address or stock is inferred.
