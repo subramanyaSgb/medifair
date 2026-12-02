@@ -116,7 +116,7 @@ class BillCapture extends React.Component {
   render() {
     const h = React.createElement, s = this.state;
     return h('section',{className:'bill-capture'},
-      h('header',null,h('button',{onClick:this.props.onBack},'Back'),h('strong',null,'MediFair / Check my bill')),
+      h('header',null,h('button',{onClick:this.props.onBack},'Back'),h('div',{className:'capture-brand'},h('strong',null,'MediFair'),h(ReleaseVersion))),
       h('div',{className:'capture-layout'},
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
           h('p',null,'Choose a clear bill photo. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),

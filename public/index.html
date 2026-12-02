@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediFair ? Medicine bill checker</title>
-<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.0">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.1">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.0"></script><script defer src="/assets/medifair.js?v=0.2.0"></script><script defer src="/assets/release.js?v=0.2.0"></script></head>
-<body><main id="app"></main><footer id="release-version" aria-label="Application version">MediFair v0.2.0</footer><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+<script defer src="/assets/release.js?v=0.2.1"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.1"></script><script defer src="/assets/medifair.js?v=0.2.1"></script></head>
+<body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
 <div style="height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 12px">
@@ -15,7 +15,7 @@
 </sc-if>
 <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0">
 <svg width="26" height="26" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0E5E50"></rect><path d="M9 7h10v14l-2.5-1.5L14 21l-2.5-1.5L9 21V7z" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linejoin="round"></path><path d="M11.5 13.5l2 2 3.2-3.6" fill="none" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
-<div style="font-weight: 700; font-size: 17px; letter-spacing: -0.01em">{{headerTitle}}</div>
+<div style="font-weight: 700; font-size: 17px; letter-spacing: -0.01em">{{headerTitle}}</div><mf-version></mf-version>
 </div>
 <sc-if value="{{hasBill}}">
 <button type="button" onClick="{{askClear}}" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #DCE0DA; background: #FFFFFF; color: #3D4A45; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">

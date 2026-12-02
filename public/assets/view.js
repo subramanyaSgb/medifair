@@ -28,6 +28,7 @@ function renderNode(node, scope, key) {
   if (node.nodeType === Node.TEXT_NODE) return interpolate(node.textContent, scope);
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
   const tag = node.localName;
+  if (tag === "mf-version") return React.createElement(ReleaseVersion, {key});
   const children = (values) => Array.from(node.childNodes, (child, i) => renderNode(child, values, i));
   if (tag === "sc-if") {
     return interpolate(node.getAttribute("value"), scope)
