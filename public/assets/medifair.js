@@ -254,10 +254,32 @@ class Component extends React.Component {
     if (start === 'kendra') { st.pin = ''; }
     this.state = st;
   }
-  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); }
+  componentDidMount() {
+    this.navIndex = 0;
+    this.navStates = [this.state];
+    history.replaceState({mediFair: true, index: 0}, '', location.href);
+    this.onPopState = (event) => {
+      var index = event.state?.mediFair ? event.state.index : -1;
+      if (index >= 0 && this.navStates[index]) {
+        this.navIndex = index;
+        this.setState(this.navStates[index]);
+        if (this.scroller) this.scroller.scrollTop = 0;
+      }
+    };
+    window.addEventListener('popstate', this.onPopState);
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); window.removeEventListener('popstate', this.onPopState); }
   go(screen, extra) {
     var s = Object.assign({ screen: screen }, extra || {});
     if (screen === 'kendra' || screen === 'sources') s.prev = this.state.screen;
+    this.navStates[this.navIndex] = this.state;
+    this.navStates = this.navStates.slice(0, this.navIndex + 1);
+    this.navStates.push(Object.assign({}, this.state, s));
+    this.navIndex += 1;
+    var url = new URL(location.href);
+    if (screen === 'landing') url.searchParams.delete('screen');
+    else url.searchParams.set('screen', screen);
+    history.pushState({mediFair: true, index: this.navIndex}, '', url);
     this.setState(s);
     if (this.scroller) this.scroller.scrollTop = 0;
   }
@@ -286,7 +308,11 @@ class Component extends React.Component {
     this.go('review', { bill: makeBill(id), from: id === 'upload' ? 'capture' : 'samples', tab: 'all', open: {}, edit: {}, letter: '', detailsOpen: false, moreOpen: false });
   }
 
-  render() { if (this.state.screen === 'capture') return React.createElement(BillCapture, {onBack: () => this.go('landing')}); return renderScreen(this.renderVals()); }
+  navigateBack(fallback) {
+    if (this.navIndex > 0) history.back();
+    else this.go(fallback || 'landing');
+  }
+  render() { if (this.state.screen === 'capture') return React.createElement(BillCapture, {onBack: () => this.navigateBack('landing')}); return renderScreen(this.renderVals()); }
 
   renderVals() {
     var self = this, S = this.state, scr = S.screen;
@@ -305,14 +331,15 @@ class Component extends React.Component {
       langNote: function () { self.flash('Hindi and Kannada coming after native-speaker review.'); },
       back: function () {
         var map = { consent: 'landing', capture: 'consent', samples: 'landing', review: S.from, findings: 'review', letter: 'findings', kendra: S.prev, sources: S.prev };
-        self.go(map[scr] || 'landing');
+        self.navigateBack(map[scr] || 'landing');
       },
       askClear: function () { self.setState({ confirmClear: true }); },
       cancelClear: function () { self.setState({ confirmClear: false }); },
       doClear: function () {
         clearInterval(self.timer);
-        self.setState({ bill: null, letter: '', open: {}, edit: {}, tab: 'all', captured: false, redact: {}, consent: false, confirmClear: false, uploading: false });
-        self.go('landing'); self.flash('Bill cleared from this phone.');
+        self.go('landing', { bill: null, letter: '', open: {}, edit: {}, tab: 'all', captured: false, redact: {}, consent: false, confirmClear: false, uploading: false });
+        self.navStates = self.navStates.map(function (state) { return Object.assign({}, state, { bill: null, letter: '', edit: {}, open: {}, consent: false }); });
+        self.flash('Bill cleared from this phone.');
       },
       goConsent: function () { self.go('consent'); },
       goSamples: function () { self.go('samples'); },
@@ -368,14 +395,16 @@ class Component extends React.Component {
       if (!/^\d{6}$/.test(S.pin)) { self.setState({ pinError: true, kendras: null }); return; }
       self.setState({ pinError: false, officialPin: S.pin });
     };
-    var ok = ['Current', '#0B5246', '#14806C'], stale = ['Stale', '#7A4E00', '#C98A12'], rev = ['In review', '#56625D', '#9AA39E'];
+    var demo = ['Sample only', '#7A4E00', '#C98A12'];
+    var pending = ['Not integrated', '#56625D', '#9AA39E'];
+    var link = ['Official link', '#0B5246', '#14806C'];
     v.sources = [
-      { name: 'Jan Aushadhi prices', from: 'PMBI', snap: SNAP.ja, st: ok },
-      { name: 'Ceiling prices', from: 'NPPA', snap: SNAP.nppa, st: ok },
-      { name: 'Stent and knee caps', from: 'NPPA Gazette', snap: SNAP.dev, st: ok },
-      { name: 'Kendra locator', from: 'Official PMBI website', snap: 'Live lookup', st: rev },
-      { name: 'Brand to composition', from: 'NRCeS (candidate)', snap: 'licence pending', st: rev },
-      { name: 'Clinical safety tiers', from: 'MediFair', snap: 'clinician review pending', st: rev }
+      { name: 'Sample bills and reference prices', from: 'Fictional MediFair fixtures', snap: 'Not for real bill findings', st: demo },
+      { name: 'Uploaded bill text', from: 'OCR.space', snap: 'Sent only after redaction and consent', st: link },
+      { name: 'Kendra listings', from: 'PMBI locator opens separately', snap: 'Store records are not imported', st: link },
+      { name: 'Jan Aushadhi product prices', from: 'PMBI', snap: 'No verified snapshot in MediFair', st: pending },
+      { name: 'Ceiling prices and device caps', from: 'NPPA', snap: 'No verified snapshot in MediFair', st: pending },
+      { name: 'Brand matching and clinical tiers', from: 'Pending review', snap: 'Not available for uploaded bills', st: pending }
     ].map(function (d) { return Object.assign(d, { status: d.st[0], fg: d.st[1], dot: d.st[2] }); });
 
     v.states = STATES;

@@ -146,7 +146,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.2")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.4")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()
@@ -205,4 +205,30 @@ def test_kendra_search_uses_official_directory(base_url):
         )
         expect(page.get_by_text("Your PIN:", exact=False)).to_contain_text("560001")
         assert page.evaluate("document.body.scrollWidth") == 360
+        browser.close()
+
+def test_sources_disclose_sample_and_missing_official_data(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url + "/?screen=sources")
+        expect(page.get_by_text("Sample bills and reference prices")).to_be_visible()
+        expect(page.get_by_text("No verified snapshot in MediFair").first).to_be_visible()
+        assert "Current" not in page.locator(".screen-sources").inner_text()
+        browser.close()
+
+
+def test_phone_back_returns_to_previous_app_screen(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url)
+        page.get_by_role("button", name="Find a Kendra").click()
+        expect(page.get_by_role("heading", name="Find a Jan Aushadhi Kendra")).to_be_visible()
+        page.go_back()
+        expect(page.get_by_role("button", name="Find a Kendra")).to_be_visible()
+        page.get_by_role("button", name="Try a sample").click()
+        page.get_by_role("button", name=re.compile("Hospital bill")).click()
+        page.go_back()
+        expect(page.get_by_role("button", name=re.compile("Hospital bill"))).to_be_visible()
         browser.close()
