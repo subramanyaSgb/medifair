@@ -3,7 +3,7 @@
 <title>MediFair ? Medicine bill checker</title>
 <link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/view.js"></script><script defer src="/assets/medifair.js"></script></head>
+<script defer src="/assets/view.js"></script><script defer src="/assets/capture.js"></script><script defer src="/assets/medifair.js"></script></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -99,7 +99,7 @@ EN
 </div>
 <div style="display: flex; gap: 14px; align-items: flex-start">
 <div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #E3F0EC; color: #0E5E50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></div>
-<div><div style="font-weight: 600">Preview the bill reading</div><div style="font-size: 14px; color: #56625D">This demo uses a sample bill. It stays in your browser.</div></div>
+<div><div style="font-weight: 600">Preview the bill reading</div><div style="font-size: 14px; color: #56625D">Choose a photo, hide personal details, then send the edited image to OCR.space to read its text.</div></div>
 </div>
 <div style="display: flex; gap: 14px; align-items: flex-start">
 <div style="width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: #E3F0EC; color: #0E5E50; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"></path></svg></div>
@@ -111,10 +111,10 @@ EN
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
 <sc-if value="{{noticeOpen}}">
 <div style="margin-top: -10px; padding: 14px; border-radius: 12px; background: #FFFFFF; border: 1px solid #DCE0DA; font-size: 13px; color: #3D4A45; display: flex; flex-direction: column; gap: 8px">
-<div><strong style="color: #15201C">What we read:</strong> a fictional receipt containing sample medicine names, quantities and prices.</div>
+<div><strong style="color: #15201C">What we read:</strong> the edited bill image you choose to send.</div>
 <div><strong style="color: #15201C">Why:</strong> only to list the items, compare prices with public reference lists, and draft a letter if you ask for one.</div>
 <div><strong style="color: #15201C">Cover first:</strong> the patient's name, age, address, phone, hospital ID, ABHA or Aadhaar number, insurance numbers and any doctor's notes.</div>
-<div><strong style="color: #15201C">Who else handles it:</strong> the sample runs locally in your browser. No bill image is transmitted.</div>
+<div><strong style="color: #15201C">Who else handles it:</strong> OCR.space receives the edited image for text recognition after you confirm on the next screen.</div>
 <div><strong style="color: #15201C">How long we keep it:</strong> we do not save your bill. It is held in memory while your result is prepared, then discarded.</div>
 </div>
 </sc-if>

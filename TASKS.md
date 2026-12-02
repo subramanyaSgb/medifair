@@ -143,3 +143,11 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 5. Security, evaluation, accessibility and release evidence.
 
 The existing deployment is a synthetic demonstration. Completion of the unchecked production items is required before presenting results from real bills as verified comparisons.
+
+### OCR upload implementation — 2 December 2026
+- [x] Real JPEG/PNG selection with browser-only preview and rectangle redaction.
+- [x] Explicit provider consent; upload only re-encoded canvas pixels.
+- [x] OCR adapter and editable transcription screen; keep uploads separate from synthetic findings.
+- [ ] Confirm OCR.space email and configure the production API key (Edge automation connection unavailable).
+- [ ] Verify a real provider request, add upload abuse controls, and deploy this slice.
+- [ ] Crop/rotate, structured item extraction, per-line confirmation, and verified reference matching for uploads.

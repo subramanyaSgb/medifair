@@ -6,10 +6,12 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.extraction import router as extraction_router
 from app.samples import DEMO_SOURCE, SAMPLES, ReviewBill, build_letter, evaluate
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="MediFair")
+app.include_router(extraction_router)
 PUBLIC = ROOT.parent / "public"
 app.mount("/assets", StaticFiles(directory=PUBLIC / "assets", check_dir=False), name="assets")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
@@ -26,7 +28,7 @@ async def privacy_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+        "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; "
         "frame-ancestors 'none'; base-uri 'none'"
     )
     if request.url.path.startswith("/api/"):
