@@ -251,18 +251,10 @@ class Component extends React.Component {
       if (start === 'findings') st.open = { 0: true };
       if (start === 'letter') st.letter = buildLetter(b, evaluate(b));
     }
-    if (start === 'kendra') { st.pin = '560001'; st.kendras = this.kendrasFor('560001'); }
+    if (start === 'kendra') { st.pin = ''; }
     this.state = st;
   }
   componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); }
-  kendrasFor(pin) {
-    var maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Jan Aushadhi Kendra ' + pin);
-    return [
-      { name: 'Sample Kendra A', addr: 'Main road, PIN ' + pin, scope: 'This PIN', dist: '~1 km', maps: maps },
-      { name: 'Sample Kendra B', addr: 'Market area, PIN ' + pin, scope: 'This PIN', dist: '~3 km', maps: maps },
-      { name: 'Sample Kendra C', addr: 'District hospital campus', scope: 'Same district', dist: '~9 km', maps: maps }
-    ];
-  }
   go(screen, extra) {
     var s = Object.assign({ screen: screen }, extra || {});
     if (screen === 'kendra' || screen === 'sources') s.prev = this.state.screen;
@@ -370,18 +362,18 @@ class Component extends React.Component {
       { id: 'clean', title: 'Clean bill', sub: 'All fine, but you can pay less', bg: '#E3F0EC', fg: '#0B5246', isHosp: false, isPharm: true }
     ].map(function (c) { return Object.assign(c, { open: function () { self.loadBill(c.id); } }); });
 
-    v.pin = S.pin; v.pinError = S.pinError; v.kendras = S.kendras || []; v.hasKendras = !!S.kendras;
+    v.pin = S.pin; v.pinError = S.pinError; v.kendras = []; v.hasKendras = false; v.officialPin = S.officialPin || ''; v.hasOfficialPin = !!S.officialPin;
     v.setPin = function (e) { self.setState({ pin: e.target.value.replace(/\D/g, '').slice(0, 6), pinError: false }); };
     v.searchPin = function () {
       if (!/^\d{6}$/.test(S.pin)) { self.setState({ pinError: true, kendras: null }); return; }
-      self.setState({ pinError: false, kendras: self.kendrasFor(S.pin) });
+      self.setState({ pinError: false, officialPin: S.pin });
     };
     var ok = ['Current', '#0B5246', '#14806C'], stale = ['Stale', '#7A4E00', '#C98A12'], rev = ['In review', '#56625D', '#9AA39E'];
     v.sources = [
       { name: 'Jan Aushadhi prices', from: 'PMBI', snap: SNAP.ja, st: ok },
       { name: 'Ceiling prices', from: 'NPPA', snap: SNAP.nppa, st: ok },
       { name: 'Stent and knee caps', from: 'NPPA Gazette', snap: SNAP.dev, st: ok },
-      { name: 'Kendra list', from: 'PMBI', snap: '20 Oct 2026', st: stale },
+      { name: 'Kendra locator', from: 'Official PMBI website', snap: 'Live lookup', st: rev },
       { name: 'Brand to composition', from: 'NRCeS (candidate)', snap: 'licence pending', st: rev },
       { name: 'Clinical safety tiers', from: 'MediFair', snap: 'clinician review pending', st: rev }
     ].map(function (d) { return Object.assign(d, { status: d.st[0], fg: d.st[1], dot: d.st[2] }); });

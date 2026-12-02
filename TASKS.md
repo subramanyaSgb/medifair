@@ -168,3 +168,11 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] PWA manifest, maskable app icons, browser install guidance and offline sample shell.
 - [x] Verify browser installability and exclude API/bill data from offline caches.
 - [ ] Verify actual installation on physical Android and iPhone devices.
+
+
+### Kendra finder priority ? 2 December 2026
+- [x] Remove fictional Kendra cards, invented distances, and unverified stock claims.
+- [x] Validate PIN input and link to PMBI's live official Kendra locator.
+- [ ] Show verified store code, address, PIN and district inside MediFair. The official website endpoint currently returns HTTP 500 to direct search requests; verify reuse terms and a dependable feed first.
+- [ ] Provide directions for the user's selected verified store address.
+- [ ] Record the official feed's licence, update time and refresh behavior; retest on mobile.
