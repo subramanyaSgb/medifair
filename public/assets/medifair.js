@@ -294,7 +294,7 @@ class Component extends React.Component {
     this.go('review', { bill: makeBill(id), from: id === 'upload' ? 'capture' : 'samples', tab: 'all', open: {}, edit: {}, letter: '', detailsOpen: false, moreOpen: false });
   }
 
-  render() { return renderScreen(this.renderVals()); }
+  render() { if (this.state.screen === 'capture') return React.createElement(BillCapture, {onBack: () => this.go('landing')}); return renderScreen(this.renderVals()); }
 
   renderVals() {
     var self = this, S = this.state, scr = S.screen;

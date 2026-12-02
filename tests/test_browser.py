@@ -65,6 +65,7 @@ def test_mobile_review_edit_findings_letter_and_clear(base_url):
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == 360
         browser.close()
 
+
 @pytest.mark.parametrize("width", [360, 768, 1440])
 def test_prototype_bill_journey(base_url, width):
     with sync_playwright() as playwright:
@@ -88,4 +89,51 @@ def test_prototype_bill_journey(base_url, width):
         page.get_by_role("button", name="Clear bill", exact=True).click()
         page.get_by_role("dialog").get_by_role("button", name="Clear bill").click()
         expect(page.get_by_role("button", name="Try a sample")).to_be_visible()
+        browser.close()
+
+
+def test_upload_requires_image_and_never_substitutes_sample(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url + "/?screen=capture")
+        expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
+        expect(page.get_by_label("Choose bill photo")).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth") == 360
+        browser.close()
+
+
+def test_redacted_upload_and_text_review(base_url):
+    import base64
+
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page()
+        sent = []
+
+        def provider(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(json={"text": "TEST ITEM 1 20.00", "requires_review": True})
+
+        page.route("**/api/v1/extractions", provider)
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
+        )
+        consent = page.get_by_role("checkbox")
+        expect(consent).to_be_enabled()
+        expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
+        assert not sent
+        consent.check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        expect(page.get_by_label("Extracted bill text")).to_have_value("TEST ITEM 1 20.00")
+        assert sent[0]["consent"] is True
+        assert sent[0]["image"].startswith("data:image/jpeg;base64,")
+        page.get_by_role("button", name="Back", exact=True).click()
+        page.goto(base_url + "/?screen=capture")
+        expect(consent).not_to_be_checked()
+        expect(page.get_by_label("Extracted bill text")).to_have_count(0)
         browser.close()
