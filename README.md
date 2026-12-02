@@ -4,7 +4,7 @@
 
 MediFair helps Indian households check the medicine and device charges on a bill. A family buying four tablets from a strip of ten needs to know which price applies to those four tablets. A caregiver reading a hospital bill may need to ask why the same room charge appears twice. MediFair puts the original bill beside the editable lines, shows the arithmetic behind each finding, and helps the reader ask the billing desk a specific question.
 
-**Release 0.2.0:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
+**Release 0.2.1:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
 
 ## Walk through a bill
 
@@ -61,6 +61,13 @@ MediFair is an independent project. It is not affiliated with the Government of 
 
 ## Release identification
 
-The footer shows the loaded UI version. `/healthz` exposes the server version, deployment commit, OCR configuration status and whether verified price references are available. A UI/server version mismatch displays an update prompt. No credentials or bill data are included.
+Small text beside the header logo shows the loaded UI version; its tooltip identifies the deployment commit. `/healthz` exposes the server version, deployment commit, OCR configuration status and whether verified price references are available. A UI/server version mismatch adds an asterisk with a reload prompt in the tooltip. No credentials or bill data are included.
 
-For each release, update the project version in `pyproject.toml`, the constant in `public/assets/release.js`, the footer fallback and asset version suffixes in `public/index.html`, and the release assertion. GitHub CI must pass before merging; Vercel deploys `main` automatically.
+For each release, update the project version in `pyproject.toml`, the constant in `public/assets/release.js`, asset version suffixes in `public/index.html`, and the release assertion. GitHub CI must pass before merging; Vercel deploys `main` automatically.
+
+
+## Install on a phone
+
+Open the HTTPS live site in Android Chrome/Edge and choose **Install app** or **Add to Home screen** from the browser menu. On iPhone, open it in Safari and use **Share > Add to Home Screen**. The download icon on the home screen opens the browser install prompt when available, or shows these instructions.
+
+The offline cache contains only the versioned app shell, icons and fonts. Samples work offline. Uploaded images, extracted text, bill review requests and API responses are never added to that cache. OCR and server arithmetic require a connection. New service workers wait for existing app windows to close before activation so an update does not reload a bill being reviewed. Bump the service-worker cache version and shell asset list with every release.

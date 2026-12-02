@@ -146,11 +146,47 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.0")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.1")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()
         page.goto(base_url + "/?screen=capture")
         expect(consent).not_to_be_checked()
         expect(page.get_by_label("Extracted bill text")).to_have_count(0)
+        browser.close()
+
+
+def test_pwa_installation_metadata_and_offline_sample(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        context = browser.new_context(viewport={"width": 360, "height": 800})
+        page = context.new_page()
+        page.goto(base_url)
+        manifest_link = page.locator('link[rel="manifest"]')
+        expect(manifest_link).to_have_attribute("href", "/manifest.webmanifest")
+        manifest = context.request.get(base_url + "/manifest.webmanifest").json()
+        assert manifest["display"] == "standalone"
+        assert {icon["sizes"] for icon in manifest["icons"]} >= {"192x192", "512x512"}
+        for name in ["Try a sample", "Find a Kendra", "Sources", "Install app"]:
+            button = page.get_by_role("button", name=name, exact=True)
+            expect(button.locator("svg")).to_be_visible()
+        assert "\u00c2" not in page.locator("body").inner_text()
+        assert "\u00e2\u201a" not in page.locator("body").inner_text()
+        page.evaluate("navigator.serviceWorker.ready")
+        page.wait_for_function("navigator.serviceWorker.controller !== null")
+        session = context.new_cdp_session(page)
+        errors = session.send("Page.getInstallabilityErrors")["installabilityErrors"]
+        # Playwright's isolated context is incognito; all app requirements must still pass.
+        assert {error["errorId"] for error in errors} <= {"in-incognito"}
+        await_keys = """async () => {
+            const keys = await caches.keys();
+            return (await Promise.all(keys.map(async name =>
+                (await (await caches.open(name)).keys()).map(request => request.url)))).flat();
+        }"""
+        assert all("/api/" not in url and "/healthz" not in url for url in page.evaluate(await_keys))
+        context.set_offline(True)
+        page.reload()
+        page.get_by_role("button", name="Try a sample", exact=True).click()
+        expect(page.get_by_role("button", name=re.compile("Hospital bill"))).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth") == 360
         browser.close()
