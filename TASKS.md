@@ -160,3 +160,11 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Invalidate confirmations and arithmetic results when entries change.
 - [x] Server-side decimal arithmetic with explicit abstention on unverified reference prices.
 - [ ] Validated reference datasets and exact medicine matching for price comparisons.
+
+
+### Release 0.2.1 ? UI and installation
+- [x] Small header release label with commit tooltip.
+- [x] SVG shortcut icons and corrected corrupted currency/separator characters.
+- [x] PWA manifest, maskable app icons, browser install guidance and offline sample shell.
+- [x] Verify browser installability and exclude API/bill data from offline caches.
+- [ ] Verify actual installation on physical Android and iPhone devices.

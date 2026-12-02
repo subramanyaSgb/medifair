@@ -50,6 +50,18 @@ def prototype_home():
     return FileResponse(PUBLIC / "index.html")
 
 
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return FileResponse(PUBLIC / "manifest.webmanifest", media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(
+        PUBLIC / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"}
+    )
+
+
 @app.get("/classic")
 def home(request: Request):
     return templates.TemplateResponse(request=request, name="index.html", context={})

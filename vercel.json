@@ -3,5 +3,25 @@
   "framework": null,
   "outputDirectory": "public",
   "buildCommand": null,
-  "rewrites": [{ "source": "/api/v1/:path*", "destination": "/api/server" }, { "source": "/healthz", "destination": "/api/server" }]
+  "rewrites": [
+    {
+      "source": "/api/v1/:path*",
+      "destination": "/api/server"
+    },
+    {
+      "source": "/healthz",
+      "destination": "/api/server"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ]
 }

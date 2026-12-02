@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MediFair ? Medicine bill checker</title>
+<title>MediFair - Medicine bill checker</title>
 <link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.1">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/release.js?v=0.2.1"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.1"></script><script defer src="/assets/medifair.js?v=0.2.1"></script></head>
+<script defer src="/assets/release.js?v=0.2.1"></script><script defer src="/assets/pwa.js?v=0.2.1"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.1"></script><script defer src="/assets/medifair.js?v=0.2.1"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -57,12 +57,12 @@ EN
 <div style="position: absolute; right: 18px; top: 100px; display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; color: #A3261B; font-size: 12px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,0.18)">
 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4"></path><path d="M12 17.5v.01"></path></svg>Above MRP</div>
 <div style="position: absolute; left: 16px; bottom: 16px; display: flex; align-items: center; gap: 5px; padding: 6px 10px; border-radius: 999px; background: #FFFFFF; color: #0B5246; font-size: 12px; font-weight: 700; box-shadow: 0 6px 16px rgba(0,0,0,0.18)">
-<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>Save â‚¹540</div>
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8L3 12z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle></svg>Save ₹540</div>
 </div>
 
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h1 style="margin: 0; font-size: 30px; line-height: 1.12; letter-spacing: -0.025em; font-weight: 700">Is your medicine bill fair?</h1>
-<p style="margin: 0; font-size: 16px; color: #3D4A45">Snap the bill. We check each line against official prices.</p>
+<p style="margin: 0; font-size: 16px; color: #3D4A45">Read your bill, confirm the items and check the arithmetic.</p>
 </div>
 
 <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
@@ -83,7 +83,7 @@ EN
 <div style="display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #3D4A45">
 <span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Free</span>
 <span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>No sign-up</span>
-<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Nothing saved</span>
+<span style="display: inline-flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0E5E50" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>Bill stays in memory</span>
 </div>
 </div>
 </sc-if>
@@ -158,7 +158,7 @@ Choose photo or PDF
 <p style="margin: -6px 0 0; font-size: 15px; color: #56625D">Tap a row to black it out.</p>
 <div style="position: relative; background: #FFFDF7; border: 1px solid #D9D2BE; border-radius: 6px; padding: 16px 14px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; line-height: 1.6; color: #2B2A25; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 4px 14px rgba(20,30,25,0.1)">
 <div style="text-align: center; font-weight: 600; font-size: 12px">SAMPLE PHARMACY</div>
-<div style="text-align: center; color: #6A675C; margin-bottom: 4px">INV 4471 Â· 18/11/2026</div>
+<div style="text-align: center; color: #6A675C; margin-bottom: 4px">INV 4471 · 18/11/2026</div>
 <sc-for list="{{redactRows}}" as="r">
 <button type="button" aria-pressed="{{r.on}}" onClick="{{r.toggle}}" aria-label="{{r.aria}}" style="position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 30px; text-align: left; padding: 3px 6px; border: 1px dashed {{r.dash}}; border-radius: 4px; background: {{r.bg}}; font: inherit; color: inherit; cursor: pointer">
 <span>{{r.text}}</span>
@@ -307,11 +307,11 @@ Neither. Skip the price check
 <input id="q-{{l.id}}" type="text" inputmode="decimal" value="{{l.qty}}" onChange="{{l.setQty}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C">
 </div>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<label for="r-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Rate â‚¹</label>
+<label for="r-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Rate ₹</label>
 <input id="r-{{l.id}}" type="text" inputmode="decimal" value="{{l.rate}}" onChange="{{l.setRate}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border: 1px solid #C9CFC8; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C">
 </div>
 <div style="display: flex; flex-direction: column; gap: 4px">
-<label for="a-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Amount â‚¹</label>
+<label for="a-{{l.id}}" style="font-size: 12px; font-weight: 600; color: #3D4A45">Amount ₹</label>
 <input id="a-{{l.id}}" type="text" inputmode="decimal" value="{{l.amount}}" onChange="{{l.setAmount}}" style="height: 44px; box-sizing: border-box; width: 100%; padding: 0 8px; border-radius: 8px; background: #FFFFFF; font: 500 14px 'IBM Plex Mono', monospace; color: #15201C; {{l.amountBorder}}">
 </div>
 </div>
@@ -494,14 +494,14 @@ Add a missed line
 <div style="flex: 1; min-width: 0">
 <div style="font-weight: 600; font-size: 15px">{{k.name}}</div>
 <div style="font-size: 13px; color: #56625D">{{k.addr}}</div>
-<div style="font-size: 12px; color: #56625D; margin-top: 2px">{{k.dist}} Â· {{k.scope}}</div>
+<div style="font-size: 12px; color: #56625D; margin-top: 2px">{{k.dist}} · {{k.scope}}</div>
 </div>
 <a href="{{k.maps}}" target="_blank" rel="noopener" aria-label="Directions to {{k.name}}" style="width: 48px; height: 48px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #E3F0EC; color: #0E5E50; text-decoration: none">
 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 21 3l-8 18-2-8-8-2z"></path></svg>
 </a>
 </div>
 </sc-for>
-<div style="font-size: 12px; color: #56625D; text-align: center">Placeholder stores Â· Stock not guaranteed Â· Distances approximate</div>
+<div style="font-size: 12px; color: #56625D; text-align: center">Placeholder stores · Stock not guaranteed · Distances approximate</div>
 </sc-if>
 </div>
 </sc-if>
@@ -519,13 +519,13 @@ Add a missed line
 <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 50%; background: {{d.dot}}; flex-shrink: 0; margin-top: 6px"></span>
 <div style="flex: 1; min-width: 0">
 <div style="font-weight: 600; font-size: 14px">{{d.name}}</div>
-<div style="font-size: 12px; color: #56625D">{{d.from}} Â· {{d.snap}}</div>
+<div style="font-size: 12px; color: #56625D">{{d.from}} · {{d.snap}}</div>
 </div>
 <span style="flex-shrink: 0; font-size: 12px; font-weight: 600; color: {{d.fg}}">{{d.status}}</span>
 </div>
 </sc-for>
 </div>
-<div style="font-size: 12px; color: #56625D; text-align: center">Code: Apache-2.0 Â· Data: under each source's terms</div>
+<div style="font-size: 12px; color: #56625D; text-align: center">Code: Apache-2.0 · Data: under each source's terms</div>
 </div>
 </sc-if>
 
@@ -537,10 +537,10 @@ Add a missed line
 <div class="action-bar" style="flex-shrink: 0; padding: 12px 16px 16px; background: #FFFFFF; border-top: 1px solid #E3E6E1; display: flex; flex-direction: column; gap: 8px">
 <sc-if value="{{s.landing}}">
 <button type="button" onClick="{{goConsent}}" style="height: 52px; border: 0; border-radius: 14px; background: #0E5E50; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">Check my bill</button>
-<div style="display: flex; justify-content: space-between; gap: 4px">
-<button type="button" onClick="{{goSamples}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #0E5E50; font: 600 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Try a sample</button>
-<button type="button" onClick="{{goKendra}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #3D4A45; font: 500 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Find a Kendra</button>
-<button type="button" onClick="{{goSources}}" style="height: 40px; padding: 0 6px; border: 0; background: transparent; color: #3D4A45; font: 500 14px 'IBM Plex Sans', sans-serif; cursor: pointer">Sources</button>
+<div class="quick-actions">
+<button type="button" class="nav-icon" onClick="{{goSamples}}" aria-label="Try a sample" title="Try a sample"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"></rect><path d="M9 8h6M9 12h6M9 16h4"></path></svg></button>
+<button type="button" class="nav-icon" onClick="{{goKendra}}" aria-label="Find a Kendra" title="Find a Kendra"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0z"></path><path d="M12 7v6M9 10h6"></path></svg></button>
+<button type="button" class="nav-icon" onClick="{{goSources}}" aria-label="Sources" title="Sources"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16M3 4h5a4 4 0 0 1 4 2 4 4 0 0 1 4-2h5v16h-5a4 4 0 0 0-4 1 4 4 0 0 0-4-1H3z"></path></svg></button><mf-install></mf-install>
 </div>
 </sc-if>
 <sc-if value="{{s.consent}}">
