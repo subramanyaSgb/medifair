@@ -254,10 +254,32 @@ class Component extends React.Component {
     if (start === 'kendra') { st.pin = ''; }
     this.state = st;
   }
-  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); }
+  componentDidMount() {
+    this.navIndex = 0;
+    this.navStates = [this.state];
+    history.replaceState({mediFair: true, index: 0}, '', location.href);
+    this.onPopState = (event) => {
+      var index = event.state?.mediFair ? event.state.index : -1;
+      if (index >= 0 && this.navStates[index]) {
+        this.navIndex = index;
+        this.setState(this.navStates[index]);
+        if (this.scroller) this.scroller.scrollTop = 0;
+      }
+    };
+    window.addEventListener('popstate', this.onPopState);
+  }
+  componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); window.removeEventListener('popstate', this.onPopState); }
   go(screen, extra) {
     var s = Object.assign({ screen: screen }, extra || {});
     if (screen === 'kendra' || screen === 'sources') s.prev = this.state.screen;
+    this.navStates[this.navIndex] = this.state;
+    this.navStates = this.navStates.slice(0, this.navIndex + 1);
+    this.navStates.push(Object.assign({}, this.state, s));
+    this.navIndex += 1;
+    var url = new URL(location.href);
+    if (screen === 'landing') url.searchParams.delete('screen');
+    else url.searchParams.set('screen', screen);
+    history.pushState({mediFair: true, index: this.navIndex}, '', url);
     this.setState(s);
     if (this.scroller) this.scroller.scrollTop = 0;
   }
@@ -286,7 +308,11 @@ class Component extends React.Component {
     this.go('review', { bill: makeBill(id), from: id === 'upload' ? 'capture' : 'samples', tab: 'all', open: {}, edit: {}, letter: '', detailsOpen: false, moreOpen: false });
   }
 
-  render() { if (this.state.screen === 'capture') return React.createElement(BillCapture, {onBack: () => this.go('landing')}); return renderScreen(this.renderVals()); }
+  navigateBack(fallback) {
+    if (this.navIndex > 0) history.back();
+    else this.go(fallback || 'landing');
+  }
+  render() { if (this.state.screen === 'capture') return React.createElement(BillCapture, {onBack: () => this.navigateBack('landing')}); return renderScreen(this.renderVals()); }
 
   renderVals() {
     var self = this, S = this.state, scr = S.screen;
@@ -305,14 +331,15 @@ class Component extends React.Component {
       langNote: function () { self.flash('Hindi and Kannada coming after native-speaker review.'); },
       back: function () {
         var map = { consent: 'landing', capture: 'consent', samples: 'landing', review: S.from, findings: 'review', letter: 'findings', kendra: S.prev, sources: S.prev };
-        self.go(map[scr] || 'landing');
+        self.navigateBack(map[scr] || 'landing');
       },
       askClear: function () { self.setState({ confirmClear: true }); },
       cancelClear: function () { self.setState({ confirmClear: false }); },
       doClear: function () {
         clearInterval(self.timer);
-        self.setState({ bill: null, letter: '', open: {}, edit: {}, tab: 'all', captured: false, redact: {}, consent: false, confirmClear: false, uploading: false });
-        self.go('landing'); self.flash('Bill cleared from this phone.');
+        self.go('landing', { bill: null, letter: '', open: {}, edit: {}, tab: 'all', captured: false, redact: {}, consent: false, confirmClear: false, uploading: false });
+        self.navStates = self.navStates.map(function (state) { return Object.assign({}, state, { bill: null, letter: '', edit: {}, open: {}, consent: false }); });
+        self.flash('Bill cleared from this phone.');
       },
       goConsent: function () { self.go('consent'); },
       goSamples: function () { self.go('samples'); },

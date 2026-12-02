@@ -182,3 +182,8 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Remove false ?current? labels for PMBI and NPPA sample prices.
 - [x] Label sample fixtures, OCR processing and official locator link accurately.
 - [ ] Import and validate licensed official price records before marking any price source current.
+
+
+### PWA navigation correction
+- [x] Add browser history entries for app screens so the Android back gesture returns to the previous screen.
+- [x] Clear stored in-memory navigation snapshots when a bill is cleared.
