@@ -13,3 +13,5 @@ The Kendra screen links to PMBI's [official live locator](https://janaushadhi.go
 
 
 The app's Sources screen previously labelled fictional Jan Aushadhi/NPPA snapshots as current. This was inaccurate. It now distinguishes the synthetic sample fixtures, OCR.space processing, the external PMBI Kendra locator link, and official price datasets that have not been integrated. No production medicine price claim should rely on the sample references.
+
+PMBI?s [copyright notice](https://janaushadhi.gov.in/copyright) says portal material may be reproduced free of charge after permission by email. We therefore cannot publish copied store records in MediFair until permission or another reusable source is confirmed. An independent directory lists stores for PIN 560100, but its records and reuse terms have not been accepted as an authoritative feed.
