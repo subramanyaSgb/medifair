@@ -148,6 +148,15 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Real JPEG/PNG selection with browser-only preview and rectangle redaction.
 - [x] Explicit provider consent; upload only re-encoded canvas pixels.
 - [x] OCR adapter and editable transcription screen; keep uploads separate from synthetic findings.
-- [ ] Confirm OCR.space email and configure the production API key (Edge automation connection unavailable).
-- [ ] Verify a real provider request, add upload abuse controls, and deploy this slice.
+- [x] Confirm OCR.space email and configure the production API key.
+- [x] Verify a real provider request with a synthetic receipt and deploy the OCR slice.
+- [ ] Add upload abuse controls.
 - [ ] Crop/rotate, structured item extraction, per-line confirmation, and verified reference matching for uploads.
+
+
+### Release 0.2.0 ? bill item review
+- [x] Visible release number with server-version comparison and Git commit identifier.
+- [x] Editable candidate items, missing-item entry, removal, and per-line confirmation.
+- [x] Invalidate confirmations and arithmetic results when entries change.
+- [x] Server-side decimal arithmetic with explicit abstention on unverified reference prices.
+- [ ] Validated reference datasets and exact medicine matching for price comparisons.
