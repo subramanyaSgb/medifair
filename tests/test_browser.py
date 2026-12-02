@@ -103,7 +103,8 @@ def test_upload_requires_image_and_never_substitutes_sample(base_url):
         browser.close()
 
 
-def test_redacted_upload_and_text_review(base_url):
+@pytest.mark.parametrize("width", [360, 1440])
+def test_redacted_upload_and_text_review(base_url, width):
     import base64
 
     image = base64.b64decode(
@@ -111,12 +112,12 @@ def test_redacted_upload_and_text_review(base_url):
     )
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
-        page = browser.new_page()
+        page = browser.new_page(viewport={"width": width, "height": 900})
         sent = []
 
         def provider(route):
             sent.append(route.request.post_data_json)
-            route.fulfill(json={"text": "TEST ITEM 1 20.00", "requires_review": True})
+            route.fulfill(json={"text": "TEST ITEM 2 10.00 20.00", "requires_review": True})
 
         page.route("**/api/v1/extractions", provider)
         page.goto(base_url + "/?screen=capture")
@@ -129,7 +130,23 @@ def test_redacted_upload_and_text_review(base_url):
         assert not sent
         consent.check()
         page.get_by_role("button", name="Read redacted bill").click()
-        expect(page.get_by_label("Extracted bill text")).to_have_value("TEST ITEM 1 20.00")
+        expect(page.get_by_label("Extracted bill text")).to_have_value("TEST ITEM 2 10.00 20.00")
+        page.get_by_role("button", name="Prepare bill items").click()
+        item = page.get_by_role("group", name="Item 1", exact=True)
+        expect(item.get_by_label("Quantity", exact=True)).to_have_value("2")
+        check = page.get_by_role("button", name="Check confirmed items")
+        expect(check).to_be_disabled()
+        item.get_by_label("I checked this item against the photo").check()
+        item.get_by_label("Amount", exact=True).fill("21.00")
+        expect(check).to_be_disabled()
+        item.get_by_label("I checked this item against the photo").check()
+        check.click()
+        expect(page.get_by_role("heading", name="Bill arithmetic")).to_be_visible()
+        expect(page.get_by_text("Difference: \u20b91.00", exact=False)).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth") == width
+        item.get_by_label("Quantity", exact=True).fill("3")
+        expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.0")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()

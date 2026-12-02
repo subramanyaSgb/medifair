@@ -1,0 +1,81 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_review_requires_every_line_confirmed():
+    response = client.post(
+        "/api/v1/bill-reviews",
+        json={
+            "lines": [
+                {
+                    "description": "TEST ITEM",
+                    "quantity": "2",
+                    "unit_price": "10.25",
+                    "amount": "20.50",
+                    "confirmed": False,
+                }
+            ]
+        },
+    )
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unconfirmed_lines"
+
+
+def test_review_uses_decimal_arithmetic_and_abstains_on_reference_prices():
+    response = client.post(
+        "/api/v1/bill-reviews",
+        json={
+            "lines": [
+                {
+                    "description": "TEST ITEM",
+                    "quantity": "3",
+                    "unit_price": "0.10",
+                    "amount": "0.30",
+                    "confirmed": True,
+                },
+                {
+                    "description": "OTHER ITEM",
+                    "quantity": "2",
+                    "unit_price": "10.25",
+                    "amount": "21.00",
+                    "confirmed": True,
+                },
+            ]
+        },
+    )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["lines"][0]["expected_amount"] == "0.30"
+    assert result["lines"][0]["difference"] == "0.00"
+    assert result["lines"][1]["difference"] == "0.50"
+    assert result["reference_status"] == "unavailable"
+    assert result["source"] == "User-confirmed bill entries"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_review_rejects_invalid_amounts():
+    for amount in ["NaN", "-1", "Infinity", "1.001"]:
+        response = client.post(
+            "/api/v1/bill-reviews",
+            json={
+                "lines": [
+                    {
+                        "description": "TEST ITEM",
+                        "quantity": "1",
+                        "unit_price": "1",
+                        "amount": amount,
+                        "confirmed": True,
+                    }
+                ]
+            },
+        )
+        assert response.status_code == 422
+
+
+def test_release_metadata():
+    result = client.get("/healthz").json()
+    assert result["version"] == "0.2.0"
+    assert result["price_references_verified"] is False

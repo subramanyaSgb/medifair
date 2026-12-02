@@ -1,3 +1,5 @@
+import os
+import tomllib
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -6,12 +8,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.bill_review import router as bill_review_router
 from app.extraction import router as extraction_router
 from app.samples import DEMO_SOURCE, SAMPLES, ReviewBill, build_letter, evaluate
 
 ROOT = Path(__file__).resolve().parent
 app = FastAPI(title="MediFair")
 app.include_router(extraction_router)
+app.include_router(bill_review_router)
 PUBLIC = ROOT.parent / "public"
 app.mount("/assets", StaticFiles(directory=PUBLIC / "assets", check_dir=False), name="assets")
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
@@ -31,7 +35,7 @@ async def privacy_headers(request: Request, call_next):
         "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; "
         "frame-ancestors 'none'; base-uri 'none'"
     )
-    if request.url.path.startswith("/api/"):
+    if request.url.path.startswith("/api/") or request.url.path == "/healthz":
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -53,7 +57,14 @@ def home(request: Request):
 
 @app.get("/healthz")
 def health():
-    return {"status": "ok", "mode": "synthetic_demo", "uploads_enabled": False}
+    return {
+        "status": "ok",
+        "version": tomllib.loads((ROOT.parent / "pyproject.toml").read_text())["project"]["version"],
+        "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA", ""),
+        "mode": "ocr_and_sample_demo",
+        "uploads_enabled": bool(os.environ.get("OCR_SPACE_API_KEY")),
+        "price_references_verified": False,
+    }
 
 
 @app.get("/api/v1/samples")
