@@ -18,6 +18,17 @@ from starlette.concurrency import run_in_threadpool
 router = APIRouter()
 MAX_IMAGE_BYTES = 1_000_000
 MAX_REQUEST_BYTES = 1_400_000
+MAX_OCR_TEXT = 30_000
+DOCUMENT_TYPES = ("bill", "unsupported", "unclear")
+TRANSCRIPTION_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["document_type", "text"],
+    "properties": {
+        "document_type": {"type": "string", "enum": list(DOCUMENT_TYPES)},
+        "text": {"type": "string"},
+    },
+}
 # Per process only: this does not impose a quota across Vercel instances.
 ocr_slots = BoundedSemaphore(4)
 
@@ -73,7 +84,12 @@ def call_provider(image, key):
                 ],
             },
         ],
-        "response_format": {"type": "json_object"},
+        # Chat Completions does not support the store parameter. This is a
+        # stateless inference request, not a change to account retention.
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "bill_transcription", "strict": True, "schema": TRANSCRIPTION_SCHEMA},
+        },
         "temperature": 0.1,
         "max_completion_tokens": 2048,
         "stream": False,
@@ -122,28 +138,39 @@ def call_ocr_space(image, key):
         return json.loads(result)
 
 
+def no_duplicate_keys(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate key in transcription")
+        result[key] = value
+    return result
+
+
 def groq_text(result):
-    content = result["choices"][0]["message"]["content"]
-    transcription = json.loads(content)
-    document_type = transcription.get("document_type", "bill")
+    choices = result["choices"]
+    if len(choices) != 1 or choices[0]["finish_reason"] != "stop":
+        raise ValueError("Incomplete transcription")
+    content = choices[0]["message"]["content"]
+    transcription = json.loads(content, object_pairs_hook=no_duplicate_keys)
+    if not isinstance(transcription, dict) or set(transcription) != set(TRANSCRIPTION_SCHEMA["required"]):
+        raise ValueError("Invalid transcription shape")
+    document_type = transcription["document_type"]
     if document_type == "unsupported":
         raise UnsupportedDocument
-    if document_type == "unclear":
+    if document_type == "unclear" and transcription["text"] == "":
         return ""
-    if document_type != "bill":
-        raise ValueError("Invalid document type")
     text = transcription["text"]
-    if not isinstance(text, str) or len(text) > 30_000:
+    if document_type != "bill" or not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
     return guard_prescription_heading(text.strip())
-
 
 def ocr_space_text(result):
     if result.get("IsErroredOnProcessing"):
         raise ValueError("OCR processing failed")
     pages = result.get("ParsedResults") or []
     text = "\n".join(page.get("ParsedText", "") for page in pages)
-    if not isinstance(text, str) or len(text) > 30_000:
+    if not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
     return guard_prescription_heading(text.strip())
 

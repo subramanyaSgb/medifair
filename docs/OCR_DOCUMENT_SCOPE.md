@@ -19,3 +19,15 @@ do not prevent a mistaken upload to the first OCR provider and are not a
 substitute for choosing the right file and inspecting the exact redacted image
 before consenting. OCR can misclassify or misread a document. Confirm every
 item against the outgoing image before running the arithmetic check.
+
+## Provider contract
+
+The pinned Qwen vision model uses [Groq strict Structured Outputs](https://console.groq.com/docs/structured-outputs).
+MediFair independently checks that the response finished normally, includes only the expected fields,
+and fits the output cap. Invalid or truncated results do not reach bill review; the existing backup may
+read the same consented image. A syntactically valid result is not evidence that all amounts are correct.
+
+[Groq Chat Completions](https://console.groq.com/docs/api-reference) does not support a per-request
+`store` flag. This app does not request stateful storage; that is separate from Groq's [retention policy
+and account-level controls](https://console.groq.com/docs/your-data). Do not claim Zero Data Retention
+without verifying the production account configuration.

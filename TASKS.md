@@ -31,7 +31,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 ## Extraction and review · FR-10–15
 
 - [x] Configure server-side Groq credential and pin a documented vision model ID for transcription.
-- [ ] Strict extraction schema, inline image calls, store disabled and bounded output.
+- [x] Require the strict Groq transcription schema, send inline images and bound output; reject malformed or truncated results.
+- [ ] Verify production OCR retention settings and account eligibility for Zero Data Retention. Groq Chat Completions does not support a per-request `store` flag.
 - [ ] Extract bill date, state, seller type, quantities, pack, batch, expiry, MRP, rate, discount, tax and totals.
 - [ ] Exclude patient and doctor details from returned fields and logs.
 - [ ] Validate arithmetic, line counts, totals and dates.
