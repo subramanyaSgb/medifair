@@ -230,3 +230,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Repeatable fictional receipt evaluation
 - [x] Add a deterministic clear, faded, skewed and blurred receipt fixture and scorer. Record the live primary/fallback readings, their exact-row scores, and the missed item in the blurred fixture. This is a small smoke test, not general OCR performance or a controlled provider outage. See [Synthetic receipt evaluation](docs/SYNTHETIC_RECEIPT_EVALUATION.md).
+
+### Reference snapshot integrity foundation
+- [x] Implement and test an offline manifest/CSV validator for provenance fields, effective dates, checksum, counts, required columns and uniqueness. Passing the validator does not indicate official approval or authorize use. Live ingestion, SQLite publication, licensed catalogues, price decisions and Kendra data remain disabled.
