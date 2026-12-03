@@ -74,8 +74,11 @@ class BillCapture extends React.Component {
     this.version = 0;
     this.reviewVersion = 0;
     this.nextItem = 1;
+    this.pages = [];
+    this.completedReads = [];
+    this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0};
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.clearPhotoUrls(); }
+  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.clearPageCanvases(); this.clearPhotoUrls(); }
   photoUrl(dataUrl) {
     const encoded = dataUrl.split(',')[1];
     const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
@@ -86,6 +89,31 @@ class BillCapture extends React.Component {
   releasePhotoUrl(url) { if (url) { URL.revokeObjectURL(url); this.photoUrls.delete(url); } }
   clearPhotoUrls() { for (const url of this.photoUrls) URL.revokeObjectURL(url); this.photoUrls.clear(); }
   clearItemPhotos() { for (const item of this.state.items || []) this.releasePhotoUrl(item.photoCrop); }
+  clearPageCanvases() {
+    for (const page of this.pages) page.width = page.height = 0;
+    this.pages = [];
+    this.completedReads = [];
+  }
+  copyCanvas(source, target) {
+    target.width = source.width; target.height = source.height;
+    target.getContext('2d').drawImage(source,0,0);
+  }
+  changePage(index) {
+    const s = this.state, canvas = this.canvas.current;
+    if (s.busy || index === s.pageIndex || !this.pages[index]) return;
+    this.copyCanvas(canvas,this.pages[s.pageIndex]);
+    this.copyCanvas(this.pages[index],canvas);
+    this.start = null;
+    this.setState({pageIndex:index,cropMode:false,cropRect:null});
+  }
+  rejectDocument() {
+    this.clearPageCanvases();
+    const canvas = this.canvas.current;
+    if (canvas) canvas.width = canvas.height = 0;
+    this.invalidateImage();
+    this.setState({ready:false,pageIndex:0,pagePreviews:[],cropMode:false,cropRect:null,
+      error:'Prescriptions and other documents are not supported. Choose an itemised pharmacy or hospital bill, not a handwritten prescription.'});
+  }
   async choose(event, allowPdf = true) {
     const file = event.target.files[0];
     event.target.value = '';
@@ -95,61 +123,69 @@ class BillCapture extends React.Component {
     this.request?.abort(); this.request = null;
     this.pdfRender?.abort(); this.pdfRender = null;
     this.clearPhotoUrls();
+    this.clearPageCanvases();
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
-    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
-    if (file.size > 8000000) { this.setState({error:'Choose a file under 8 MB.'}); return; }
-    const declaredType = file.type.toLowerCase();
+    if (file.size > 8000000) { this.setState({error:'Choose a file no larger than 8 MB.'}); return; }
+    const type = file.type.toLowerCase();
     const extension = file.name.toLowerCase().split('.').pop();
-    if (declaredType.includes('heic') || declaredType.includes('heif') || ['heic','heif'].includes(extension)) {
-      this.setState({error:'HEIC photos are not supported yet. Export this photo as JPEG or PNG.'}); return;
-    }
-    const pdfSelected = declaredType === 'application/pdf' || extension === 'pdf';
-    if (pdfSelected && !allowPdf) {
-      this.setState({error:'PDF bills are not supported yet in the camera picker. Use Choose bill photo or PDF.'}); return;
-    }
-    if (pdfSelected) {
-      const render = new AbortController();
-      this.pdfRender = render;
-      this.setState({error:'Opening PDF on this device…'});
-      try {
-        const signature = await file.slice(0,5).text();
-        if (signature !== '%PDF-') throw new Error('format');
-        if (version !== this.version) return;
-        const {PdfIntakeError,renderSinglePagePdf} = await import('/assets/pdf-intake.mjs');
-        if (version !== this.version) return;
-        let page;
-        try { page = await renderSinglePagePdf(file,render.signal); }
-        catch(error) {
-          if (!(error instanceof PdfIntakeError)) throw error;
-          if (version === this.version) this.setState({error:error.message});
-          return;
-        }
-        if (version !== this.version) return;
-        const canvas = this.canvas.current;
-        canvas.width = page.width; canvas.height = page.height;
-        canvas.getContext('2d').drawImage(page,0,0);
-        page.width = 0; page.height = 0;
-        this.setState({ready:true,error:''});
-      } catch {
-        if (version === this.version) this.setState({error:'This PDF could not be opened. Export the page as JPEG or PNG and try again.'});
-      } finally { if (this.pdfRender === render) this.pdfRender = null; }
-      return;
-    }
+    const generic = !type || type === 'application/octet-stream';
+    const render = new AbortController();
+    let isPdf = false;
+    this.pdfRender = render;
     let url;
     try {
-      // Check the bytes before handing a document to the browser image decoder.
-      const header = new Uint8Array(await file.slice(0,8).arrayBuffer());
+      const header = new Uint8Array(await file.slice(0,4096).arrayBuffer());
       if (version !== this.version) return;
+      const pdf = [37,80,68,70,45].every((byte,index)=>header[index]===byte);
+      if (pdf || type === 'application/pdf' || extension === 'pdf') {
+        if (!pdf || (!generic && type !== 'application/pdf')) {
+          this.setState({error:'This PDF could not be opened: its contents do not match a PDF.'}); return;
+        }
+        if (!allowPdf) {
+          this.setState({error:'Use Choose bill photo or PDF for PDF bills.'}); return;
+        }
+        isPdf = true;
+        this.setState({error:'Opening PDF on this device…'});
+        const {renderPdfPages} = await import('/assets/pdf-intake.mjs');
+        render.signal.throwIfAborted();
+        const pages = await renderPdfPages(file,render.signal);
+        if (version !== this.version) {
+          for (const page of pages) page.width = page.height = 0;
+          return;
+        }
+        this.copyCanvas(pages[0],this.canvas.current);
+        if (pages.length > 1) this.pages = pages;
+        else pages[0].width = pages[0].height = 0;
+        this.setState({ready:true,error:'',pagePreviews:pages.length > 1 ? Array(pages.length).fill(null) : []});
+        return;
+      }
+      if (['heic','heif'].includes(extension) || /heic|heif/.test(type) ||
+          (generic && [102,116,121,112].every((byte,index)=>header[4+index]===byte))) {
+        const {decodeHeicImage, isHeicHeader} = await import('/assets/heic-intake.mjs');
+        render.signal.throwIfAborted();
+        if (!isHeicHeader(header) || (!generic && !['image/heic','image/heif'].includes(type))) {
+          this.setState({error:'This file is not a supported still HEIC photo. Export it as JPEG or PNG.'}); return;
+        }
+        const page = await decodeHeicImage(file,render.signal);
+        if (version === this.version) {
+          this.copyCanvas(page,this.canvas.current);
+          this.setState({ready:true,error:''});
+        }
+        page.width = page.height = 0;
+        return;
+      }
+      // Check the bytes before handing a document to the browser image decoder.
       const jpeg = header[0] === 255 && header[1] === 216 && header[2] === 255;
       const png = [137,80,78,71,13,10,26,10].every((byte,index)=>header[index] === byte);
       if (!jpeg && !png) {
         this.setState({error:'This file is not a valid JPEG or PNG bill photo.'}); return;
       }
       const detectedType = jpeg ? 'image/jpeg' : 'image/png';
-      if (declaredType && declaredType !== 'application/octet-stream' && declaredType !== detectedType) {
+      if (!generic && type !== detectedType) {
         this.setState({error:'This photo does not match its declared file type. Export it again as JPEG or PNG.'}); return;
       }
       url = URL.createObjectURL(file.slice(0,file.size,detectedType));
@@ -163,15 +199,31 @@ class BillCapture extends React.Component {
       context.fillStyle = '#fff'; context.fillRect(0,0,canvas.width,canvas.height);
       context.drawImage(image,0,0,canvas.width,canvas.height);
       this.setState({ready:true});
-    } catch { if (version === this.version) this.setState({error:'This photo could not be opened. Choose a smaller JPEG or PNG.'}); }
-    finally { if (url) URL.revokeObjectURL(url); }
+    } catch(error) {
+      if (version === this.version) this.setState({error:
+        ['PdfIntakeError','HeicIntakeError'].includes(error.constructor.name) ? error.message :
+        isPdf || type === 'application/pdf' || extension === 'pdf' ?
+        'This PDF could not be opened. Export the pages as JPEG or PNG and try again.' :
+        'This photo could not be opened. Choose a smaller JPEG or PNG.'});
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      if (this.pdfRender === render) this.pdfRender = null;
+    }
   }
   invalidateImage() {
     this.reviewVersion++;
     this.requestToken++;
     this.request?.abort(); this.request = null;
-    this.clearPhotoUrls();
-    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    const pagePreviews = this.state.pagePreviews.slice();
+    const index = this.state.pageIndex;
+    this.completedReads = [];
+    if (pagePreviews.length) {
+      this.releasePhotoUrl(pagePreviews[index]?.url);
+      pagePreviews[index] = null;
+      for (const url of this.state.reviewUrls) this.releasePhotoUrl(url);
+      this.clearItemPhotos();
+    } else this.clearPhotoUrls();
+    this.setState({pagePreviews,reviewUrls:[],reviewIndex:0,consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -222,11 +274,81 @@ class BillCapture extends React.Component {
       const image = this.canvas.current.toDataURL('image/jpeg',0.85);
       if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Crop it or choose a smaller photo.'}); return; }
       this.reviewVersion++;
+      if (this.pages.length) {
+        this.invalidateImage();
+        const url = this.photoUrl(image);
+        this.setState(s=>({pagePreviews:s.pagePreviews.map((entry,index)=>
+          index === s.pageIndex ? {image,url} : entry)}));
+        return;
+      }
       this.clearPhotoUrls();
       this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
     } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
   }
+  readPages() {
+    const s = this.state;
+    if (!s.consent || s.busy || !s.pagePreviews.every(Boolean)) return;
+    const previews = s.pagePreviews.slice();
+    const token = ++this.requestToken;
+    const active = () => token === this.requestToken;
+    const completed = this.completedReads;
+    const send = index => {
+      if (!active()) return;
+      if (index === previews.length) {
+        const text = completed.map(result=>result.text).join('\n\n');
+        this.request = null;
+        this.setState({text, busy:false, readPhase:'', error:'', retryable:false, consent:false,
+          reviewUrls:previews.map(entry=>entry.url), reviewIndex:0, reviewImage:previews[0].url,
+          photoReady:false, provider:'', pagePreviews:previews.map(()=>null)});
+        this.completedReads = [];
+        return;
+      }
+      const request = this.request = new XMLHttpRequest();
+      const fail = (message,retryable=true) => {
+        if (!active()) return;
+        this.request = null;
+        this.setState({busy:false,readPhase:'',error:`Page ${index+1}: ${message}`,retryable});
+      };
+      const label = `Page ${index+1} of ${previews.length}`;
+      this.setState({readPhase:`${label}: sending image`});
+      request.upload.onprogress = event => { if (active() && event.lengthComputable)
+        this.setState({readPhase:`${label}: sending image ${Math.round(event.loaded/event.total*100)}%`}); };
+      request.upload.onload = () => {if (active()) this.setState({readPhase:`${label}: reading bill text`});};
+      request.onerror = () => fail('Connection lost. Check your connection and retry.');
+      request.ontimeout = () => fail('Reading took too long. Please retry.');
+      request.onabort = () => fail('Reading stopped. Earlier uploads may already have reached the reader.');
+      request.onload = () => {
+        if (!active()) return;
+        let result;
+        try { result = JSON.parse(request.responseText); }
+        catch { fail('The reader returned an incomplete response. Try again.'); return; }
+        if (request.status < 200 || request.status >= 300) {
+          fail(result?.error?.message || 'Could not read this page.',
+            request.status >= 500 || request.status === 429 || request.status === 408);
+          return;
+        }
+        if (typeof result?.text !== 'string' || !result.text.trim() || result.text.length > 30000) {
+          fail('No readable bill text was returned. Try a clearer copy.',false); return;
+        }
+        completed.push(result);
+        send(index+1);
+      };
+      try {
+        request.open('POST','/api/v1/extractions');
+        request.timeout = 35000;
+        request.setRequestHeader('Content-Type','application/json');
+        request.send(JSON.stringify({image:previews[index].image,consent:true}));
+      } catch { fail('Could not send this page. Check your connection and retry.'); }
+    };
+    this.setState({busy:true,error:'',retryable:false});
+    send(completed.length);
+  }
+  changeReviewPage(index) {
+    this.photoStart = null;
+    this.setState(s=>({reviewImage:s.reviewUrls[index],reviewIndex:index,selectingItem:null,photoRect:null,photoReady:false}));
+  }
   read() {
+    if (this.pages.length) { this.readPages(); return; }
     if (!this.state.ready || !this.state.preparedImage || !this.state.consent || this.state.busy) return;
     const image = this.state.preparedImage;
     const request = new XMLHttpRequest(), token = ++this.requestToken;
@@ -394,6 +516,9 @@ class BillCapture extends React.Component {
       s.tooManyRows && h('p',{role:'alert',className:'review-limit'},'This bill has too many OCR rows for one review. Split it into smaller photos before checking.'),
       h('div',{className:'review-workspace'},
         h('div',{className:'review-photo-panel'},h('h3',null,'Edited bill photo'),
+          s.reviewUrls.length > 1 && h('div',{className:'capture-tools','aria-label':'Review PDF pages'},
+            s.reviewUrls.map((_,index)=>h('button',{type:'button',key:index,'aria-pressed':s.reviewIndex===index,
+              onClick:()=>this.changeReviewPage(index)},`Review page ${index+1}`))),
           h('p',null,'This is the exact image sent for reading. The reader does not locate rows, so select an area for any item you want to keep beside its fields.'),
           s.selectingItem !== null && h('div',{className:'photo-selection-note',role:'status'},`Drag over the photo area for item ${s.items.findIndex(item=>item.id===s.selectingItem)+1}.`,h('button',{type:'button',onClick:()=>{this.photoStart=null;this.setState({selectingItem:null,photoRect:null});}},'Cancel selection')),
           h('div',{className:'review-photo-frame'+(s.selectingItem!==null?' is-selecting':'')},
@@ -437,29 +562,40 @@ class BillCapture extends React.Component {
   }
   render() {
     const h = React.createElement, s = this.state;
+    const multi = s.pagePreviews.length > 1;
+    const previewReady = multi ? s.pagePreviews.every(Boolean) : !!s.preparedImage;
     return h('section',{className:'bill-capture'},
       h('header',null,h('button',{onClick:this.props.onBack},'Back'),h('div',{className:'capture-brand'},h('strong',null,'MediFair'),h(ReleaseVersion))),
       h('div',{className:'capture-layout'},
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
-          h('p',null,'Choose a clear bill photo or a single-page PDF. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
+          h('p',null,'Choose a clear itemised bill photo or a PDF of up to five pages (8 MB per file). Handwritten prescriptions are not supported. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
           h('div',{className:'capture-inputs'},
-            h('label',null,'Choose bill photo or PDF',h('input',{type:'file',accept:'image/jpeg,image/png,application/pdf,.pdf',disabled:s.busy,onChange:e=>this.choose(e)})),
-            h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e,false)}))),
+            h('label',null,'Choose bill photo or PDF',h('input',{type:'file',accept:'image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf,.pdf',disabled:s.busy,onChange:e=>this.choose(e)})),
+            h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png,image/heic,image/heif,.heic,.heif',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e,false)}))),
+          multi && h('div',{className:'capture-tools','aria-label':'Edit PDF pages'},
+            s.pagePreviews.map((_,index)=>h('button',{type:'button',key:index,'aria-pressed':s.pageIndex===index,
+              disabled:s.busy,onClick:()=>this.changePage(index)},`Page ${index+1}`))),
+          multi && h('p',null,`Editing page ${s.pageIndex+1} of ${s.pagePreviews.length}. Redact and preview each page before sending.`),
           s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
           s.cropMode && h('p',{role:'status'},'Drag across the photo to select the area to keep.'),
           h('div',{className:'capture-canvas-wrap',hidden:!s.ready},
             h('canvas',{ref:this.canvas,'aria-label':s.cropMode?'Bill preview. Drag to crop.':'Bill preview. Drag to black out personal details.',onPointerDown:e=>{if(!s.busy){this.start=this.point(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerMove:e=>{if(s.cropMode&&this.start){const end=this.point(e), c=this.canvas.current, left=Math.min(this.start[0],end[0]), top=Math.min(this.start[1],end[1]);this.setState({cropRect:{left:(left/c.width*100)+'%',top:(top/c.height*100)+'%',width:(Math.abs(end[0]-this.start[0])/c.width*100)+'%',height:(Math.abs(end[1]-this.start[1])/c.height*100)+'%'}});}},onPointerUp:e=>this.redact(e),onPointerCancel:()=>{this.start=null;this.setState({cropRect:null});}}),
             s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
+          s.ready && h('button',{type:'button',disabled:s.busy,onClick:()=>this.rejectDocument()},'This is a prescription or not an itemised bill'),
           s.ready && h('p',null,'To undo redactions, choose the original file again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),
-          h('p',null,'First inspect the exact JPEG that will leave your device. It contains the redactions you drew; the original file is not uploaded. Groq reads it first and OCR.space may receive it if Groq cannot. Groq may retain inputs and outputs for up to 30 days; OCR.space says it deletes uploaded documents after processing.'),
+          h('p',null,'First inspect every exact JPEG that will leave your device. The redactions are permanent in the JPEGs; the original file is not uploaded. Groq reads them first and OCR.space may receive it if Groq cannot. Groq may log inputs and outputs for troubleshooting or abuse monitoring for up to 30 days, unless required by law to keep them longer. OCR.space says it deletes uploaded documents after processing. ',
+            h('a',{href:'https://console.groq.com/docs/your-data',target:'_blank',rel:'noopener noreferrer'},'Groq data policy'),' · ',
+            h('a',{href:'https://ocr.space/privacypolicy',target:'_blank',rel:'noopener noreferrer'},'OCR.space privacy policy')),
           h('button',{type:'button',disabled:!s.ready||s.busy,onClick:()=>this.preview()},'Preview exact image'),
           s.previewUrl && h('div',{className:'outgoing-preview'},h('img',{src:s.previewUrl,alt:'Exact image to be sent for reading'}),h('p',null,'Check every visible name, ID and other detail before you agree. Editing the photo requires a new preview.')),
-          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.preparedImage||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I inspected the exact image, hid personal details, and agree to send it to Groq or OCR.space for text reading.'),
-          h('button',{className:'capture-primary',disabled:!s.preparedImage||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
+          multi && h('div',{className:'outgoing-preview outgoing-pages'},s.pagePreviews.map((entry,index)=>entry &&
+            h('figure',{key:index},h('img',{src:entry.url,alt:`Exact image for page ${index+1}`}),h('figcaption',null,`Page ${index+1}`)))),
+          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!previewReady||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I checked every exact image, hid personal details, and agree to send these itemised bill images (not a prescription) to Groq or OCR.space for text reading.'),
+          h('button',{className:'capture-primary',disabled:!previewReady||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
-          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
+          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Remove repeated summaries or duplicate lines before preparing the item list.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems());
   }
 }

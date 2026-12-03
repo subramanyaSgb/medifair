@@ -95,7 +95,7 @@ def test_one_page_pdf_is_local_and_only_exact_redacted_jpeg_leaves_after_consent
         browser.close()
 
 
-def test_rejects_multi_page_pdf_and_corrupt_file_without_consent_or_upload(base_url):  # noqa: F811
+def test_rejects_oversized_pdf_and_corrupt_file_without_consent_or_upload(base_url):  # noqa: F811
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
         page = browser.new_page()
@@ -104,13 +104,83 @@ def test_rejects_multi_page_pdf_and_corrupt_file_without_consent_or_upload(base_
         page.goto(base_url + "/?screen=capture")
         picker = page.get_by_label("Choose bill photo or PDF")
         picker.set_input_files(
-            {"name": "multi.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+            {"name": "multi.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(6)}
         )
-        expect(page.get_by_role("status")).to_contain_text("This PDF has 2 pages", timeout=15000)
+        expect(page.get_by_role("status")).to_contain_text("This PDF has 6 pages", timeout=15000)
         expect(page.get_by_role("button", name="Preview exact image")).to_be_disabled()
         expect(page.get_by_role("checkbox")).to_be_disabled()
         picker.set_input_files({"name": "broken.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.7\n"})
         expect(page.get_by_role("status")).to_contain_text("This PDF could not be opened", timeout=15000)
         expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
         assert not any("/api/v1/extractions" in url for url in requests)
+        browser.close()
+
+
+def test_multi_page_pdf_requires_each_exact_preview_and_retries_only_failed_page(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 390, "height": 950})
+        sent = []
+
+        def provider(route):
+            sent.append(route.request.post_data_json)
+            if len(sent) == 2:
+                route.fulfill(status=503, json={"error": {"message": "Reader temporarily unavailable."}})
+            else:
+                route.fulfill(json={"text": f"SYNTHETIC ITEM {len(sent)} 10.00 20.00"})
+
+        page.route("**/api/v1/extractions", provider)
+        page.goto(base_url + "/?screen=capture")
+        page.evaluate("""() => {
+          const create = URL.createObjectURL.bind(URL);
+          window.exactPreviews = new Map();
+          URL.createObjectURL = blob => {
+            const url = create(blob);
+            window.exactPreviews.set(url, blob);
+            return url;
+          };
+        }""")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "two.pdf", "mimeType": "application/octet-stream", "buffer": synthetic_pdf(2)}
+        )
+        preview = page.get_by_role("button", name="Preview exact image")
+        read = page.get_by_role("button", name="Read redacted bill")
+        consent = page.get_by_role("checkbox")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        expect(consent).to_be_disabled()
+        page.get_by_role("button", name="Page 2", exact=True).click()
+        canvas = page.locator(".capture-canvas-wrap canvas")
+        box = canvas.bounding_box()
+        page.mouse.move(box["x"] + 10, box["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(box["x"] + 50, box["y"] + 50)
+        page.mouse.up()
+        preview.click()
+        expect(consent).to_be_enabled()
+        expect(read).to_be_disabled()
+        assert not sent
+        consent.check()
+        page.get_by_role("button", name="Rotate right").click()
+        expect(consent).not_to_be_checked()
+        expect(consent).to_be_disabled()
+        preview.click()
+        previews = page.locator(".outgoing-preview img")
+        expect(previews).to_have_count(2)
+        exact = previews.evaluate_all("""async images => Promise.all(images.map(async image => {
+          const bytes = new Uint8Array(await window.exactPreviews.get(image.src).arrayBuffer());
+          return 'data:image/jpeg;base64,' + btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
+        }))""")
+        assert exact[0] != exact[1]
+        consent.check()
+        read.click()
+        expect(page.get_by_role("status").filter(has_text="Page 2:")).to_contain_text("Reader temporarily")
+        expect(page.get_by_label("Extracted bill text")).to_have_count(0)
+        page.get_by_role("button", name="Retry reading").click()
+        expect(page.get_by_label("Extracted bill text")).to_have_value(
+            "SYNTHETIC ITEM 1 10.00 20.00\n\nSYNTHETIC ITEM 3 10.00 20.00"
+        )
+        assert sent == [{"image": image, "consent": True} for image in [exact[0], exact[1], exact[1]]]
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_role("button", name="Review page 2")).to_be_enabled()
         browser.close()
