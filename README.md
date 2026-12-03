@@ -4,7 +4,7 @@
 
 MediFair helps Indian households check the medicine and device charges on a bill. A family buying four tablets from a strip of ten needs to know which price applies to those four tablets. A caregiver reading a hospital bill may need to ask why the same room charge appears twice. MediFair puts the original bill beside the editable lines, shows the arithmetic behind each finding, and helps the reader ask the billing desk a specific question.
 
-**Release 0.2.13:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
+**Release 0.2.14:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
 
 ## Walk through a bill
 
@@ -31,7 +31,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**. For real OCR, configure `GROQ_API_KEY` and `OCR_SPACE_API_KEY` in the server environment. Groq is primary; OCR.space runs only if Groq fails or is unconfigured. Never put either key in frontend assets or commit it to Git. Samples and confirmed-item arithmetic work without either key.
+Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**. For real OCR, configure `GROQ_API_KEY` and `OCR_SPACE_API_KEY` in the server environment. Groq is primary; OCR.space runs only if Groq fails or is unconfigured. Set `MEDIFAIR_UPLOADS_DISABLED=1` to pause all OCR requests before the image is read or sent to either provider; `/healthz` reports the switch state. Remove the variable and redeploy to resume. The switch applies to each deployment instance; global quotas and bot controls still need a shared service or hosting controls. Never put either key in frontend assets or commit it to Git. Samples and confirmed-item arithmetic work without either key.
 
 ## How a finding is produced
 

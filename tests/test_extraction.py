@@ -15,6 +15,22 @@ def test_extraction_requires_configured_provider(monkeypatch):
     assert response.json()["error"]["code"] == "ocr_unavailable"
 
 
+def test_upload_kill_switch_blocks_provider_calls_and_health_advertising(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "1")
+    monkeypatch.setattr(extraction, "call_provider", lambda *args: (_ for _ in ()).throw(
+        AssertionError("Provider must not be called")
+    ))
+    response = client.post("/api/v1/extractions", json={"image": "invalid", "consent": True})
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "uploads_disabled"
+    health = client.get("/healthz").json()
+    assert health["uploads_enabled"] is False
+    assert health["uploads_disabled"] is True
+
+
 def test_extraction_rejects_unconsented_or_invalid_input(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-only")
     for body in [
