@@ -1,4 +1,4 @@
-﻿# MediFair completion checklist
+# MediFair completion checklist
 
 This is the delivery checklist for a working application based on MF-PRD-001 and MF-TRD-001. Checked items are implemented. Each unchecked item needs implementation or recorded verification before the relevant release.
 
@@ -20,7 +20,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Real camera and file selection for JPEG, PNG, supported HEIC and PDFs.
 - [ ] Enforce five-page and eight-MB-per-file limits with content verification.
 - [ ] Show the actual processing and retention notice before any upload, with an unticked consent checkbox.
-- [ ] Crop, orient, resize to approximately 1600 pixels and redact in the browser.
+- [x] Crop, rotate, resize to at most 1600 pixels and redact single JPEG/PNG images in the browser.
 - [ ] Burn redactions into pixels, strip metadata and preview the exact outgoing image.
 - [ ] Support PDF page previews and per-page redaction.
 - [ ] Upload progress, cancellation and recoverable network failures.
@@ -29,7 +29,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 
 ## Extraction and review · FR-10–15
 
-- [ ] Configure server-side OpenAI credentials and verified model IDs.
+- [x] Configure server-side Groq credential and pin a documented vision model ID for transcription.
 - [ ] Strict extraction schema, inline image calls, store disabled and bounded output.
 - [ ] Extract bill date, state, seller type, quantities, pack, batch, expiry, MRP, rate, discount, tax and totals.
 - [ ] Exclude patient and doctor details from returned fields and logs.
@@ -148,7 +148,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Real JPEG/PNG selection with browser-only preview and rectangle redaction.
 - [x] Explicit provider consent; upload only re-encoded canvas pixels.
 - [x] OCR adapter and editable transcription screen; keep uploads separate from synthetic findings.
-- [x] Confirm OCR.space email and configure the production API key.
+- [x] Confirm OCR.space email and configure its production API key (earlier release).
 - [x] Verify a real provider request with a synthetic receipt and deploy the OCR slice.
 - [ ] Add upload abuse controls.
 - [ ] Crop/rotate, structured item extraction, per-line confirmation, and verified reference matching for uploads.
@@ -194,3 +194,10 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [ ] Clinical reviewer for medicine substitution tiers and patient-facing wording.
 - [ ] Licensed brand-to-composition source with permission to store and publish derived matches.
 - [ ] Physical Android/iPhone install and accessibility checks by device testers.
+
+
+### Capture editing ? 3 December 2026
+- [x] Rotate and crop a single JPEG/PNG before OCR; image edits reset consent and review results.
+- [x] Resize the preview to at most 1600 pixels on its longest side and re-encode outgoing JPEG pixels.
+- [ ] Multi-page PDF/HEIC processing and exact outgoing-image review.
+- [ ] Groq vision evaluation with a synthetic receipt after deployment; the exposed key has been revoked and replaced in Vercel.

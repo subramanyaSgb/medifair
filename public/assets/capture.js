@@ -2,7 +2,7 @@
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, report:null, checking:false};
+    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, report:null, checking:false, cropMode:false,cropRect:null};
     this.canvas = React.createRef();
     this.controller = null;
     this.version = 0;
@@ -17,8 +17,8 @@ class BillCapture extends React.Component {
     this.controller?.abort();
     this.setState({ready:false, consent:false, text:'', error:'', items:null, report:null, checking:false, busy:false});
     if (!file) return;
-    if (!['image/jpeg','image/png'].includes(file.type) || file.size > 12000000) {
-      this.setState({error:'Choose a JPEG or PNG photo under 12 MB.'}); return;
+    if (!['image/jpeg','image/png'].includes(file.type) || file.size > 8000000) {
+      this.setState({error:'Choose a JPEG or PNG photo under 8 MB.'}); return;
     }
     const url = URL.createObjectURL(file);
     try {
@@ -26,7 +26,7 @@ class BillCapture extends React.Component {
       if (version !== this.version) return;
       if (image.width * image.height > 40000000) throw new Error('size');
       const canvas = this.canvas.current;
-      const scale = Math.min(1, 1800 / Math.max(image.width, image.height));
+      const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
       canvas.width = Math.round(image.width * scale); canvas.height = Math.round(image.height * scale);
       const context = canvas.getContext('2d');
       context.fillStyle = '#fff'; context.fillRect(0,0,canvas.width,canvas.height);
@@ -35,16 +35,52 @@ class BillCapture extends React.Component {
     } catch { if (version === this.version) this.setState({error:'This photo could not be opened. Choose a smaller JPEG or PNG.'}); }
     finally { URL.revokeObjectURL(url); }
   }
+  invalidateImage() {
+    this.reviewVersion++;
+    this.setState({consent:false,text:'',items:null,report:null,checking:false,error:''});
+  }
+  rotate() {
+    const canvas = this.canvas.current;
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width; copy.height = canvas.height;
+    copy.getContext('2d').drawImage(canvas,0,0);
+    canvas.width = copy.height; canvas.height = copy.width;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width,0); ctx.rotate(Math.PI/2); ctx.drawImage(copy,0,0);
+    this.invalidateImage();
+  }
+  cancelCrop() {
+    this.setState({cropMode:false});
+
+  }
+  crop(event) {
+    if (!this.start) return;
+    const end = this.point(event), [x,y] = this.start;
+    const left = Math.max(0,Math.floor(Math.min(x,end[0])));
+    const top = Math.max(0,Math.floor(Math.min(y,end[1])));
+    const width = Math.min(this.canvas.current.width-left,Math.round(Math.abs(x-end[0])));
+    const height = Math.min(this.canvas.current.height-top,Math.round(Math.abs(y-end[1])));
+    this.start = null;
+    if (width < 10 || height < 10) { this.setState({error:'Drag over a larger part of the photo to crop.'}); return; }
+    const source = this.canvas.current;
+    const copy = document.createElement('canvas'); copy.width=width; copy.height=height;
+    copy.getContext('2d').drawImage(source,left,top,width,height,0,0,width,height);
+    source.width=width; source.height=height;
+    source.getContext('2d').drawImage(copy,0,0);
+    this.setState({cropMode:false,cropRect:null});
+    this.invalidateImage();
+  }
   point(event) {
     const c = this.canvas.current, r = c.getBoundingClientRect();
     return [(event.clientX-r.left)*c.width/r.width,(event.clientY-r.top)*c.height/r.height];
   }
   redact(event) {
     if (!this.start || this.state.busy) return;
+    if (this.state.cropMode) { this.crop(event); return; }
     const end = this.point(event), c = this.canvas.current;
     const ctx = c.getContext('2d'); ctx.fillStyle = '#000';
     ctx.fillRect(Math.min(this.start[0],end[0]),Math.min(this.start[1],end[1]),Math.max(8,Math.abs(end[0]-this.start[0])),Math.max(8,Math.abs(end[1]-this.start[1])));
-    this.start = null; this.reviewVersion++; this.setState({consent:false,text:'',items:null,report:null,checking:false});
+    this.start = null; this.invalidateImage();
   }
   async read() {
     if (!this.state.ready || !this.state.consent || this.state.busy) return;
@@ -121,11 +157,15 @@ class BillCapture extends React.Component {
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
           h('p',null,'Choose a clear bill photo. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
           h('label',null,'Choose bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',disabled:s.busy,onChange:e=>this.choose(e)})),
-          h('canvas',{ref:this.canvas,hidden:!s.ready,'aria-label':'Bill preview. Drag to black out personal details.',onPointerDown:e=>{if(!s.busy){this.start=this.point(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerUp:e=>this.redact(e),onPointerCancel:()=>{this.start=null;}}),
+          s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
+          s.cropMode && h('p',{role:'status'},'Drag across the photo to select the area to keep.'),
+          h('div',{className:'capture-canvas-wrap',hidden:!s.ready},
+            h('canvas',{ref:this.canvas,'aria-label':s.cropMode?'Bill preview. Drag to crop.':'Bill preview. Drag to black out personal details.',onPointerDown:e=>{if(!s.busy){this.start=this.point(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerMove:e=>{if(s.cropMode&&this.start){const end=this.point(e), c=this.canvas.current, left=Math.min(this.start[0],end[0]), top=Math.min(this.start[1],end[1]);this.setState({cropRect:{left:(left/c.width*100)+'%',top:(top/c.height*100)+'%',width:(Math.abs(end[0]-this.start[0])/c.width*100)+'%',height:(Math.abs(end[1]-this.start[1])/c.height*100)+'%'}});}},onPointerUp:e=>this.redact(e),onPointerCancel:()=>{this.start=null;this.setState({cropRect:null});}}),
+            s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
           s.ready && h('p',null,'To undo redactions, choose the original photo again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),
-          h('p',null,'Only the edited image is sent through MediFair to OCR.space for text reading. The original file is not uploaded. This screen keeps the image and text in memory until you leave or reload.'),
-          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.ready||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I have hidden personal details and agree to send this edited image to OCR.space.'),
+          h('p',null,'Only the edited image is sent through MediFair to Groq for text reading. The original file is not uploaded. This screen keeps the image and text in memory until you leave or reload. Groq may retain inputs and outputs for up to 30 days for reliability and abuse review; processing may occur in the United States.'),
+          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.ready||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I have hidden personal details and agree to send this edited image to Groq.'),
           h('button',{className:'capture-primary',disabled:!s.ready||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':'Read redacted bill'),
           h('p',{role:'status'},s.error),
           s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.setState({text:e.target.value,items:null,report:null,checking:false});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items'))),this.renderItems()));
