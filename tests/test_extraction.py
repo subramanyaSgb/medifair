@@ -1,10 +1,37 @@
 import base64
+import json
 
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 client = TestClient(app)
+
+
+def test_groq_prompt_transcribes_visible_total_without_calculating_one(monkeypatch):
+    import app.extraction as extraction
+
+    class ProviderResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def read(self, _):
+            return b'{"choices": []}'
+
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        seen.update(json.loads(request.data))
+        return ProviderResponse()
+
+    monkeypatch.setattr(extraction, "urlopen", fake_urlopen)
+    extraction.call_provider("data:image/jpeg;base64,AAA", "test-key")
+    instruction = seen["messages"][0]["content"]
+    assert "clearly labeled printed total" in instruction
+    assert "Do not calculate a total" in instruction
 
 
 def test_extraction_requires_configured_provider(monkeypatch):
