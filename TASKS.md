@@ -35,12 +35,14 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Verify production OCR retention settings and account eligibility for Zero Data Retention. Groq Chat Completions does not support a per-request `store` flag.
 - [ ] Extract bill date, state, seller type, quantities, pack, batch, expiry, MRP, rate, discount, tax and totals.
 - [ ] Exclude patient and doctor details from returned fields and logs.
-- [ ] Validate arithmetic, line counts, totals and dates.
+- [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
+- [ ] Validate full extracted field sets and support explicit confirmation of dates.
 - [ ] One targeted retry for unreadable or inconsistent fields.
 - [ ] Bind real extraction to editable review cards with original image crops.
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.
 - [x] Reject unconfirmed lines at the production bill-review API boundary.
-- [ ] Handle multi-page summary/detail duplication and partial extraction failures.
+- [x] Show possible repeated rows without silently removing legitimate charges; resume incomplete multi-page OCR without duplicate upload of completed pages.
+- [ ] Distinguish summary/detail overlaps beyond identical rows using reliable page-aware evidence.
 
 ## Reference data
 
@@ -213,7 +215,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Ask Groq to transcribe a visibly printed total row without calculating one, so the review suggestion can use the original bill text.
 
 ### Photo file validation
-- [x] Accept genuine JPEG/PNG from file providers that leave the MIME type blank or generic, reject type/content mismatches, and clear the previous photo and consent on replacement. Browser regression covers both valid generic MIME and invalid replacements. PDF and HEIC still require a separate capture workflow.
+- [x] Accept genuine JPEG/PNG from file providers that leave the MIME type blank or generic, reject type/content mismatches, and clear the previous photo and consent on replacement. Browser regression covers both valid generic MIME and invalid replacements. Later updates also support PDFs and browser-native HEIC.
 
 ### Confirmed arithmetic export
 - [x] Download a standalone, printable report for current, confirmed bill arithmetic. The export excludes the bill photo and raw OCR and does not make medicine-price claims. The browser print dialog can save it as PDF; a dedicated PDF download and production source citations are still open.
@@ -228,7 +230,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Reconcile the printed total with separately confirmed discounts, taxes, other bill-level charges and signed rounding. Keep the legacy item-only comparison when no adjustments are supplied. This checks entered arithmetic only; duplicate charge detection and verified tax or pricing rules are still open.
 
 ### On-device PDF intake
-- [x] Open one-page PDFs from the file picker with local rendering, redaction and exact JPEG preview. The original PDF never goes to OCR. Invalid, password-protected and multi-page PDFs are not sent. HEIC, multi-page review, and physical-device validation remain open.
+- [x] Open up to five PDF pages from the file picker with local rendering, per-page redaction and exact JPEG previews. The original PDF never goes to OCR. Invalid, password-protected and over-limit PDFs are not sent. Native HEIC and physical-device coverage are tracked under Capture and consent.
 
 ### Repeatable fictional receipt evaluation
 - [x] Add a deterministic clear, faded, skewed and blurred receipt fixture and scorer. Record the live primary/fallback readings, their exact-row scores, and the missed item in the blurred fixture. This is a small smoke test, not general OCR performance or a controlled provider outage. See [Synthetic receipt evaluation](docs/SYNTHETIC_RECEIPT_EVALUATION.md).

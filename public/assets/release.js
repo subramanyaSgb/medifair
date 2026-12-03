@@ -1,4 +1,4 @@
-const MEDIFAIR_VERSION = '0.2.24';
+const MEDIFAIR_VERSION = '0.2.25';
 const releaseInfo = fetch('/healthz', {cache:'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
 function ReleaseVersion() {
   const [info, setInfo] = React.useState(null);
