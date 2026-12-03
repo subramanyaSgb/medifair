@@ -4,13 +4,13 @@
 
 MediFair helps Indian households check the medicine and device charges on a bill. A family buying four tablets from a strip of ten needs to know which price applies to those four tablets. A caregiver reading a hospital bill may need to ask why the same room charge appears twice. MediFair puts the original bill beside the editable lines, shows the arithmetic behind each finding, and helps the reader ask the billing desk a specific question.
 
-**Release 0.2.7:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
+**Release 0.2.8:** [live application](https://medifair.vercel.app) with real bill-photo redaction, OCR transcription, editable items and confirmation-gated arithmetic checks. Three fictional bills demonstrate the planned price-comparison and letter workflow. Verified medicine-price comparisons for uploaded bills are not available yet. [Development plan](PLANS.md)
 
 ## Walk through a bill
 
 Open **Try a sample** and select **Hospital bill**. Review the original line text, edit any fields and confirm each line. **Check prices** opens a report with filters for price discrepancies, missing details and illustrative savings. Expand a finding to inspect its basis, then choose **Write letter** to edit, copy, share or print the clarification request.
 
-The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** accepts a JPEG or PNG photo, lets you black out personal details locally, and sends only the edited pixels to Groq after explicit consent. Review the extracted text, choose **Prepare bill items**, correct the suggested columns and confirm every item against the photo. The arithmetic report compares quantity times unit price with the entered amount; it does not infer discounts, taxes or pack conversions. **Find a Kendra** takes a six-digit PIN and opens PMBI?s official live locator; MediFair does not yet show store records inside the app. Product references, prices and locations in this milestone are synthetic.
+The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** accepts a JPEG or PNG photo, lets you black out personal details locally, and sends only the edited pixels to Groq after explicit consent. If Groq fails or is not configured, OCR.space reads those same edited pixels when its server-side key is available. Review the extracted text, choose **Prepare bill items**, correct the suggested columns and confirm every item against the photo. The arithmetic report compares quantity times unit price with the entered amount; it does not infer discounts, taxes or pack conversions. **Find a Kendra** takes a six-digit PIN and opens PMBI?s official live locator; MediFair does not yet show store records inside the app. Product references, prices and locations in this milestone are synthetic.
 
 The [full completion checklist](TASKS.md) tracks the remaining production work and release criteria.
 
@@ -31,7 +31,7 @@ python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**. For real OCR, configure `GROQ_API_KEY` in the server environment. Never put the key in frontend assets or commit it to Git. Samples and confirmed-item arithmetic work without that key.
+Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**. For real OCR, configure `GROQ_API_KEY` and `OCR_SPACE_API_KEY` in the server environment. Groq is primary; OCR.space runs only if Groq fails or is unconfigured. Never put either key in frontend assets or commit it to Git. Samples and confirmed-item arithmetic work without either key.
 
 ## How a finding is produced
 
@@ -61,7 +61,7 @@ MediFair is an independent project. It is not affiliated with the Government of 
 
 ## Release identification
 
-Small text beside the header logo shows the loaded UI version; its tooltip identifies the deployment commit. `/healthz` exposes the server version, deployment commit, OCR configuration status and whether verified price references are available. A UI/server version mismatch adds an asterisk with a reload prompt in the tooltip. No credentials or bill data are included.
+Small text beside the header logo shows the loaded UI version; its tooltip identifies the deployment commit. `/healthz` exposes the server version, deployment commit, OCR configuration and backup status, and whether verified price references are available. A UI/server version mismatch adds an asterisk with a reload prompt in the tooltip. No credentials or bill data are included.
 
 For each release, update the project version in `pyproject.toml`, the constant in `public/assets/release.js`, asset version suffixes in `public/index.html`, and the release assertion. GitHub CI must pass before merging; Vercel deploys `main` automatically.
 
@@ -72,4 +72,4 @@ Open the HTTPS live site in Android Chrome/Edge and choose **Install app** or **
 
 The offline cache contains only the versioned app shell, icons and fonts. Samples work offline. Uploaded images, extracted text, bill review requests and API responses are never added to that cache. OCR and server arithmetic require a connection. New service workers wait for existing app windows to close before activation so an update does not reload a bill being reviewed. Bump the service-worker cache version and shell asset list with every release.
 
-The vision reader uses Groq `qwen/qwen3.8-27b` for transcription only. Every output requires user review; the model does not make price decisions. Review [Groq data controls](https://console.groq.com/docs/your-data) before using real bills.
+The primary vision reader uses Groq `qwen/qwen3.8-27b` for transcription only. OCR.space Engine 2 provides the backup. Every output requires user review; neither provider makes price decisions. Review [Groq data controls](https://console.groq.com/docs/your-data) and [OCR.space privacy policy](https://ocr.space/privacypolicy) before using real bills.

@@ -9,6 +9,7 @@ client = TestClient(app)
 
 def test_extraction_requires_configured_provider(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
     response = client.post("/api/v1/extractions", json={"image": "invalid", "consent": True})
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "ocr_unavailable"
@@ -35,10 +36,91 @@ def test_groq_reader_uses_server_key_and_returns_reviewable_text(monkeypatch):
         return {"choices": [{"message": {"content": '{"text":"TEST ITEM 2 10.00 20.00"}'}}]}
 
     monkeypatch.setenv("GROQ_API_KEY", "test-secret")
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "backup-test-secret")
     monkeypatch.setattr(extraction, "call_provider", fake_provider)
+    monkeypatch.setattr(extraction, "call_ocr_space", lambda image, key: (_ for _ in ()).throw(
+        AssertionError("Backup should not run after Groq succeeds")
+    ))
     image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"fakepixels").decode()
     response = TestClient(app).post("/api/v1/extractions", json={"image": image, "consent": True})
     assert response.status_code == 200
     assert response.json() == {"text": "TEST ITEM 2 10.00 20.00", "requires_review": True, "provider": "Groq"}
     assert seen["key"] == "test-secret"
     assert seen["image"] == image
+
+
+def test_ocr_space_takes_over_when_groq_fails(monkeypatch):
+    import app.extraction as extraction
+
+    seen = []
+
+    def failed_groq(image, key):
+        seen.append(("Groq", key, image))
+        raise TimeoutError("private upstream detail")
+
+    def backup(image, key):
+        seen.append(("OCR.space", key, image))
+        return {"IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": "BACKUP ITEM 1 5.00 5.00"}]}
+
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-secret")
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "ocr-test-secret")
+    monkeypatch.setattr(extraction, "call_provider", failed_groq)
+    monkeypatch.setattr(extraction, "call_ocr_space", backup)
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 200
+    assert response.json() == {
+        "text": "BACKUP ITEM 1 5.00 5.00", "requires_review": True, "provider": "OCR.space"
+    }
+    assert seen == [("Groq", "groq-test-secret", image), ("OCR.space", "ocr-test-secret", image)]
+
+
+def test_empty_groq_result_uses_backup(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-secret")
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "ocr-test-secret")
+    monkeypatch.setattr(extraction, "call_provider", lambda image, key: {
+        "choices": [{"message": {"content": '{"text":""}'}}]
+    })
+    monkeypatch.setattr(extraction, "call_ocr_space", lambda image, key: {
+        "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": "BACKUP ITEM 1 5.00 5.00"}]
+    })
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 200
+    assert response.json()["provider"] == "OCR.space"
+
+
+def test_ocr_space_can_read_when_groq_is_unconfigured(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "ocr-test-secret")
+    monkeypatch.setattr(extraction, "call_ocr_space", lambda image, key: {
+        "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": "ONLY BACKUP 1 5.00 5.00"}]
+    })
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 200
+    assert response.json()["provider"] == "OCR.space"
+    assert client.get("/healthz").json()["uploads_enabled"] is True
+    assert client.get("/healthz").json()["ocr_backup_enabled"] is True
+
+
+def test_both_provider_failures_do_not_expose_upstream_details(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "groq-test-secret")
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "ocr-test-secret")
+    monkeypatch.setattr(extraction, "call_provider", lambda image, key: (_ for _ in ()).throw(
+        TimeoutError("private Groq detail")
+    ))
+    monkeypatch.setattr(extraction, "call_ocr_space", lambda image, key: (_ for _ in ()).throw(
+        TimeoutError("private OCR detail")
+    ))
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "provider_unavailable"
+    assert "private" not in response.text
