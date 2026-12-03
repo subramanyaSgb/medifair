@@ -23,6 +23,8 @@ class BillLine(BaseModel):
 
 class BillReview(BaseModel):
     lines: Annotated[list[BillLine], Field(min_length=1, max_length=100)]
+    printed_total: Money | None = None
+    total_confirmed: StrictBool = False
 
 
 def money(value):
@@ -41,12 +43,26 @@ def review_bill(bill: BillReview):
             },
             status_code=422,
         )
+    if bill.printed_total is not None and not bill.total_confirmed:
+        return JSONResponse(
+            {"error": {
+                "code": "unconfirmed_total",
+                "message": "Confirm the printed total against the photo first.",
+            }},
+            status_code=422,
+        )
+    item_total = sum((line.amount for line in bill.lines), Decimal(0))
     return {
         "source": "User-confirmed bill entries",
         "checked_on": date.today().isoformat(),
         "reference_status": "unavailable",
         "scope": "Arithmetic only. Taxes, discounts and pack conversions are not inferred.",
-        "total": money(sum((line.amount for line in bill.lines), Decimal(0))),
+        "total": money(item_total),
+        "printed_total": money(bill.printed_total) if bill.printed_total is not None else None,
+        "item_sum_difference": (
+            money(item_total - bill.printed_total) if bill.printed_total is not None else None
+        ),
+        "total_comparison_scope": "Item sum only; taxes and discounts may explain a difference.",
         "lines": [
             {
                 "description": line.description,

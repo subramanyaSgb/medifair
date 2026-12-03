@@ -184,7 +184,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.12")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.13")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         assert bytes(preview_bytes) == base64.b64decode(sent[0]["image"].split(",", 1)[1])
@@ -283,13 +283,22 @@ def test_real_bill_review_requires_other_ocr_lines_to_be_checked(base_url):
         page.get_by_role("checkbox").check()
         page.get_by_role("button", name="Read redacted bill").click()
         page.get_by_role("button", name="Prepare bill items").click()
+        printed_total = page.get_by_label("Printed bill total")
+        expect(printed_total).to_have_value("20.00")
         item = page.get_by_role("group", name="Item 1", exact=True)
         item.get_by_label("I checked this item against the photo").check()
         check = page.get_by_role("button", name="Check confirmed items")
         expect(check).to_be_disabled()
         page.get_by_text("1 other OCR line to inspect").click()
         page.get_by_label("I checked the other OCR lines for missed items").check()
+        expect(check).to_be_disabled()
+        page.get_by_label("I checked the printed total against the photo").check()
         expect(check).to_be_enabled()
+        check.click()
+        expect(page.get_by_text("Printed bill total: ₹20.00")).to_be_visible()
+        printed_total.fill("21.00")
+        expect(page.get_by_label("I checked the printed total against the photo")).not_to_be_checked()
+        expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
         browser.close()
 
 

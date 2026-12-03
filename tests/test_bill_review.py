@@ -75,7 +75,29 @@ def test_review_rejects_invalid_amounts():
         assert response.status_code == 422
 
 
+def test_printed_total_requires_confirmation_and_uses_decimal_arithmetic():
+    bill = {
+        "lines": [{
+            "description": "TEST ITEM", "quantity": "2", "unit_price": "10.00",
+            "amount": "20.00", "confirmed": True,
+        }],
+        "printed_total": "21.00",
+        "total_confirmed": False,
+    }
+    unconfirmed = client.post("/api/v1/bill-reviews", json=bill)
+    assert unconfirmed.status_code == 422
+    assert unconfirmed.json()["error"]["code"] == "unconfirmed_total"
+    bill["total_confirmed"] = True
+    response = client.post("/api/v1/bill-reviews", json=bill)
+    assert response.status_code == 200
+    assert response.json()["printed_total"] == "21.00"
+    assert response.json()["item_sum_difference"] == "-1.00"
+    assert response.json()["total_comparison_scope"] == (
+        "Item sum only; taxes and discounts may explain a difference."
+    )
+
+
 def test_release_metadata():
     result = client.get("/healthz").json()
-    assert result["version"] == "0.2.12"
+    assert result["version"] == "0.2.13"
     assert result["price_references_verified"] is False
