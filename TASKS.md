@@ -224,3 +224,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Confirmed bill-level adjustments
 - [x] Reconcile the printed total with separately confirmed discounts, taxes, other bill-level charges and signed rounding. Keep the legacy item-only comparison when no adjustments are supplied. This checks entered arithmetic only; duplicate charge detection and verified tax or pricing rules are still open.
+
+### On-device PDF intake
+- [x] Open one-page PDFs from the file picker with local rendering, redaction and exact JPEG preview. The original PDF never goes to OCR. Invalid, password-protected and multi-page PDFs are not sent. HEIC, multi-page review, and physical-device validation remain open.
