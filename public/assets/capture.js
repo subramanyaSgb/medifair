@@ -1,3 +1,56 @@
+/* This portable report is built entirely on the device, without photos or raw OCR. */
+function formatArithmeticReport(report) {
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
+  })[character]);
+  const money = value => '₹' + escape(value);
+  const rows = report.lines.map((line, index) =>
+    `<tr><th scope="row">${index + 1}. ${escape(line.description)}</th><td>${money(line.expected_amount)}</td><td>${money(line.amount)}</td><td>${money(line.difference)}</td></tr>`
+  ).join('');
+  const totals = report.printed_total == null ?
+    '<p>No printed total was compared.</p>' :
+    `<p>Printed bill total: ${money(report.printed_total)}</p>
+    <p>Item sum minus printed total: ${money(report.item_sum_difference)}</p>
+    <p>${escape(report.total_comparison_scope)}</p>`;
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MediFair bill arithmetic report</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0; color:#15201c; background:white; font:1rem/1.5 system-ui,sans-serif}
+  main {max-width:56rem; padding:1rem; margin:auto; overflow-wrap:anywhere}
+  table {table-layout:fixed; width:100%; border-collapse:collapse}
+  caption {text-align:left; font-weight:bold; margin:.5rem 0}
+  th,td {text-align:left; border:1px solid #78847e; padding:.35rem; vertical-align:top}
+  th:first-child {width:40%}
+  @media print {main {max-width:none; padding:0} thead {display:table-header-group} tr {break-inside:avoid}}
+  @page {margin:15mm}
+</style>
+</head>
+<body>
+<main>
+<h1>Bill arithmetic</h1>
+<p>MediFair · Source: ${escape(report.source)} · Checked ${escape(report.checked_on)}</p>
+<p>${escape(report.scope)}</p>
+<p>Entered item total: ${money(report.total)}</p>
+${totals}
+<table>
+<caption>Confirmed item amounts</caption>
+<thead><tr><th scope="col">Item</th><th scope="col">Quantity × unit price</th><th scope="col">Entered amount</th><th scope="col">Difference</th></tr></thead>
+<tbody>${rows}</tbody>
+</table>
+<p>A difference is a question to check, not a confirmed overcharge. Discounts, taxes, rounding or pack units may explain it.</p>
+<h2>Medicine price comparison not available</h2>
+<p>This report does not assess government ceilings, market savings or medicine alternatives.</p>
+</main>
+</body>
+</html>`;
+}
+
 /* Bill images exist only in this mounted screen. Only canvas pixels are uploaded. */
 class BillCapture extends React.Component {
   constructor(props) {
@@ -251,6 +304,20 @@ class BillCapture extends React.Component {
     } catch(error) { if (revision === this.reviewVersion) this.setState({error:error.message}); }
     finally { if (revision === this.reviewVersion) this.setState({checking:false}); }
   }
+  downloadArithmeticReport() {
+    const report = this.state.report;
+    if (!report) return;
+    const url = URL.createObjectURL(new Blob([formatArithmeticReport(report)], {type:'text/html;charset=utf-8'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'medifair-arithmetic-report.html';
+    document.body.appendChild(link);
+    try { link.click(); }
+    finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
   renderItems() {
     const h = React.createElement, s = this.state;
     if (!s.items) return null;
@@ -291,6 +358,8 @@ class BillCapture extends React.Component {
         h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
         s.report.printed_total !== null && h('div',{className:'printed-total-result'},h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),h('p',null,s.report.total_comparison_scope)),
         h('p',null,'A difference is a question to check, not a confirmed overcharge. Discounts, taxes, rounding or pack units may explain it.'),
+        h('button',{type:'button',onClick:()=>this.downloadArithmeticReport()},'Download printable report'),
+        h('p',null,'The downloaded file contains your confirmed entries, not the bill photo. Open it to print or save as PDF using your browser. Keep it private.'),
         h('h3',null,'Medicine price comparison not available'),h('p',null,'No verified reference price or medicine match has been established for these entries. We have not assessed government ceilings, market savings or medicine alternatives.')));
   }
   render() {
