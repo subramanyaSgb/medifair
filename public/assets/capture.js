@@ -2,6 +2,46 @@ const PRINTED_ADJUSTMENT_LABELS = {
   discount:'Discount', tax:'Tax', other_charges:'Other charges', rounding:'Rounding',
 };
 
+const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\s*[:\-]?\s*(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i;
+const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
+const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
+
+function enteredMoney(value) {
+  return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 100000000;
+}
+
+function itemFieldValid(key, value) {
+  if (key === 'description') return value.trim().length > 0 && value.trim().length <= 300;
+  if (key === 'quantity') return /^\d+(?:\.\d{1,3})?$/.test(value) && Number(value) > 0 && Number(value) <= 100000;
+  return enteredMoney(value);
+}
+
+function minorUnits(value, places) {
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt(whole + fraction.padEnd(places,'0'));
+}
+
+function validPrintedDate(value) {
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dmy = value.match(/^(\d{1,2})([/.\-])(\d{1,2})\2(\d{4})$/);
+  if (!iso && !dmy) return false;
+  const [year,month,day] = (iso ? iso.slice(1) : [dmy[4],dmy[3],dmy[1]]).map(Number);
+  if (year < 1000 || month < 1 || month > 12 || day < 1) return false;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  return day <= [31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+}
+
+function lineReview(item) {
+  const invalid = ITEM_FIELDS.filter(([key])=>!itemFieldValid(key,item[key]));
+  if (invalid.length) return {invalid,expected:null,key:null};
+  const quantity = minorUnits(item.quantity,3), rate = minorUnits(item.unit_price,2), amount = minorUnits(item.amount,2);
+  // Backend uses ROUND_HALF_UP to a paise. Avoid floating-point edge cases.
+  const expected = (quantity * rate + 500n) / 1000n;
+  const name = item.description.trim().replace(/\s+/g,' ').toLowerCase();
+  return {invalid,expected:expected===amount?null:`${expected / 100n}.${String(expected % 100n).padStart(2,'0')}`,
+    key:JSON.stringify([name,String(quantity),String(rate),String(amount)])};
+}
+
 /* This portable report is built entirely on the device, without photos or raw OCR. */
 function formatArithmeticReport(report) {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -400,7 +440,7 @@ class BillCapture extends React.Component {
     const lines = this.state.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const items = [], otherLines = [], totalCandidates = [];
     for (const raw of lines) {
-      const totalMatch = raw.match(/^(?:grand\s+total|net\s+payable|total)\s*[:\-]?\s*(?:\u20b9|Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i);
+      const totalMatch = raw.match(TOTAL_ROW);
       if (totalMatch) totalCandidates.push({raw,value:totalMatch[1].replace(/,/g,'')});
       if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
@@ -447,11 +487,10 @@ class BillCapture extends React.Component {
     this.setState(s => ({items:s.items.map(item => item.id === id ? {...item,[key]:value,confirmed:key === 'confirmed' ? value : false} : item),report:null,checking:false}));
   }
   valid(item) {
-    return item.description.trim() && /^\d+(?:\.\d{1,3})?$/.test(item.quantity) && Number(item.quantity)>0 && Number(item.quantity)<=100000 &&
-      [item.unit_price,item.amount].every(value => /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value)<=100000000);
+    return ITEM_FIELDS.every(([key])=>itemFieldValid(key,item[key]));
   }
   validTotal() {
-    return !this.state.printedTotal || (/^\d+(?:\.\d{1,2})?$/.test(this.state.printedTotal) && Number(this.state.printedTotal)<=100000000);
+    return !this.state.printedTotal || enteredMoney(this.state.printedTotal);
   }
   enteredAdjustments(s = this.state) {
     return Object.fromEntries(Object.entries(s.adjustments).filter(([,value]) => value !== ''));
@@ -511,6 +550,13 @@ class BillCapture extends React.Component {
   renderItems() {
     const h = React.createElement, s = this.state;
     if (!s.items) return null;
+    const review = s.items.map(lineReview);
+    const counts = new Map();
+    for (const {key} of review) if (key !== null) counts.set(key,(counts.get(key)||0)+1);
+    const textLines = s.text.split(/\r?\n/).map(line=>line.trim());
+    const totalCount = textLines.filter(line=>TOTAL_ROW.test(line)).length;
+    const dates = textLines.map(line=>line.match(DATE_ROW)).filter(Boolean);
+    const questionableDate = dates.some(match=>!validPrintedDate(match[1].trim()));
     return h('section',{className:'bill-items'},h('p',{className:'eyebrow'},'STEP 3 / CONFIRM ITEMS'),h('h2',null,'Check every item against your photo'),
       h('p',null,'These fields are suggestions from the OCR text, not verified bill entries. Compare every line with the edited photo, correct units and amounts, and confirm each item before checking.'),
       s.tooManyRows && h('p',{role:'alert',className:'review-limit'},'This bill has too many OCR rows for one review. Split it into smaller photos before checking.'),
@@ -528,18 +574,28 @@ class BillCapture extends React.Component {
         h('div',{className:'review-lines'},
           h('div',{className:'printed-total-card'},h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
+            totalCount > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
+            questionableDate && h('p',{className:'review-reminder'},'The bill date may be unreadable or invalid. Check it against the original; no date is inferred.'),
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
-            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal',onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
+            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal','aria-invalid':!this.validTotal()||undefined,onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
             s.printedTotal && h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.totalConfirmed,disabled:!this.validTotal(),onChange:e=>{this.reviewVersion++;this.setState({totalConfirmed:e.target.checked,report:null,checking:false});}}),'I checked the printed total against the photo'), this.renderAdjustments(h,s)),
           h('div',{className:'review-count'},h('strong',null,`${s.items.length} item${s.items.length===1?'':'s'} to review`),h('span',null,`${s.items.filter(item=>item.confirmed).length} confirmed`)),
-          h('div',{className:'item-list'},s.items.map((item,index)=>h('fieldset',{key:item.id,className:'bill-item'},h('legend',null,`Item ${index+1}`),
+          h('div',{className:'item-list'},s.items.map((item,index)=>{
+            const {key,invalid,expected} = review[index];
+            const repeated = counts.get(key) > 1;
+            const warningId = 'review-warnings-' + item.id;
+            return h('fieldset',{key:item.id,className:'bill-item','aria-describedby':invalid.length||repeated||expected!==null?warningId:undefined},h('legend',null,`Item ${index+1}`),
+            (invalid.length>0 || repeated || expected!==null) && h('ul',{id:warningId,className:'review-reminder'},
+              invalid.length>0 && h('li',null,'Missing or invalid: ' + invalid.map(([,label])=>label.toLowerCase()).join(', ') + '. Check the bill before confirming.'),
+              repeated && h('li',null,'Possible repeated row. Compare against the bill or page summary. Keep it if it is a separate charge.'),
+              expected!==null && h('li',null,`Quantity × unit price rounds to ₹${expected}. Check this amount and any printed discount; this is not an overcharge finding.`)),
             item.photoCrop ? h('img',{className:'item-photo-crop',src:item.photoCrop,alt:`Photo area for item ${index+1}`}) : h('p',{className:'item-photo-empty'},'Use the full photo or attach the matching area.'),
             h('button',{type:'button',disabled:!s.photoReady,onClick:()=>{this.setState({selectingItem:item.id,photoRect:null,error:''});this.reviewPhoto.current?.scrollIntoView({block:'center'});}},`Select photo area for item ${index+1}`),
             item.raw && h('p',{className:'raw-line'},`OCR line: ${item.raw}`),
-            h('label',null,'Description',h('input',{value:item.description,maxLength:300,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
-            h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal',onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
+            h('label',null,'Description',h('input',{value:item.description,maxLength:300,'aria-invalid':!itemFieldValid('description',item.description)||undefined,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
+            h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal','aria-invalid':!itemFieldValid(key,item[key])||undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
-            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`)))),
+            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
           s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
             h('p',null,'These lines were not suggested as items. Check for missed medicines or charges; totals and headings can stay here.'),
             s.otherLines.map((raw,index)=>h('div',{key:index,className:'other-line'},h('span',null,raw),h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],otherLines:s.otherLines.filter((_,i)=>i!==index),otherLinesReviewed:false,report:null,checking:false});}},`Add line ${index+1} as item`))),
