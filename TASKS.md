@@ -215,3 +215,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Confirmed arithmetic export
 - [x] Download a standalone, printable report for current, confirmed bill arithmetic. The export excludes the bill photo and raw OCR and does not make medicine-price claims. The browser print dialog can save it as PDF; a dedicated PDF download and production source citations are still open.
+
+### Keyboard and dialog navigation
+- [x] Focus the new heading when navigating between screens. The clear-bill dialog defaults to Cancel, keeps keyboard focus inside, supports Escape, and restores focus after dismissal. Checks cover narrow and desktop browser viewports; full WCAG and physical-device verification are still open.

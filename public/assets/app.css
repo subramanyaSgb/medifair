@@ -54,3 +54,8 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .bill-capture .cancel-reading{width:100%;margin-top:10px}
 .capture-inputs{display:flex;gap:18px;flex-wrap:wrap}.capture-inputs label{min-width:0;flex:1 1 210px;font-weight:600}.capture-inputs input[type=file]{margin:8px 0 20px;font-weight:400}@media(max-width:699px){.capture-inputs{gap:0}}
 .printed-total-card{margin-bottom:20px;padding:18px;border:1px solid #dce0da;border-radius:14px;background:#f8f9f6}.printed-total-card h3{font-size:17px;margin:0 0 6px}.printed-total-card p{font-size:14px;margin:6px 0 12px}.printed-total-card label{display:block;font-size:14px;font-weight:600}.printed-total-card input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;margin-top:6px;padding:10px;border:1px solid #a6b2aa;border-radius:8px;font:inherit}.printed-total-card .item-confirm{font-weight:600}.printed-total-result{padding:14px 18px;border-left:4px solid #0e5e50;background:#f4f8f6}.printed-total-result p{margin:5px 0}
+
+.confirm-clear{position:fixed;inset:auto 0 0;width:min(100%,480px);max-width:100%;max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box;margin:0 auto;padding:22px 16px 18px;border:0;border-radius:20px 20px 0 0;background:#fff;color:#15201c}
+.confirm-clear[open]{display:flex;flex-direction:column;gap:10px}
+.confirm-clear::backdrop{background:rgba(15,22,19,.5)}
+@media(min-width:700px){.confirm-clear{inset:0;margin:auto;border-radius:20px}}

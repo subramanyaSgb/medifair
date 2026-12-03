@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediFair - Medicine bill checker</title>
-<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.17">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.18">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/release.js?v=0.2.17"></script><script defer src="/assets/pwa.js?v=0.2.17"></script><script defer src="/assets/view.js"></script><script defer src="/assets/capture.js?v=0.2.17"></script><script defer src="/assets/medifair.js?v=0.2.17"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
+<script defer src="/assets/release.js?v=0.2.18"></script><script defer src="/assets/pwa.js?v=0.2.18"></script><script defer src="/assets/view.js?v=0.2.18"></script><script defer src="/assets/capture.js?v=0.2.18"></script><script defer src="/assets/medifair.js?v=0.2.18"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -571,15 +571,11 @@ Add a missed line
 <div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 100px; padding: 12px 14px; border-radius: 12px; background: #15201C; color: #FFFFFF; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,0.2)">{{toast}}</div>
 </sc-if>
 
-<sc-if value="{{confirmClear}}">
-<div style="position: absolute; inset: 0; background: rgba(15,22,19,0.5); display: flex; align-items: flex-end">
-<div role="dialog" aria-modal="true" aria-labelledby="mf-clear-h" style="width: 100%; background: #FFFFFF; border-radius: 20px 20px 0 0; padding: 22px 16px 18px; display: flex; flex-direction: column; gap: 10px">
+<dialog class="confirm-clear" ref="{{setClearDialog}}" aria-labelledby="mf-clear-h" aria-describedby="mf-clear-description" onCancel="{{cancelClear}}" onKeyDown="{{trapClearFocus}}">
 <h2 id="mf-clear-h" style="margin: 0; font-size: 20px">Clear this bill?</h2>
-<p style="margin: 0 0 6px; font-size: 14px; color: #56625D">Removes the photo, lines and report from this phone.</p>
+<p id="mf-clear-description" style="margin: 0 0 6px; font-size: 14px; color: #56625D">Removes the photo, lines and report from this phone.</p>
 <button type="button" onClick="{{doClear}}" style="height: 52px; border: 0; border-radius: 14px; background: #A3261B; color: #FFFFFF; font: 600 16px 'IBM Plex Sans', sans-serif; cursor: pointer">Clear bill</button>
-<button type="button" onClick="{{cancelClear}}" style="height: 48px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Cancel</button>
-</div>
-</div>
-</sc-if>
+<button type="button" data-clear-cancel="" onClick="{{cancelClear}}" style="height: 48px; border: 1px solid #C9CFC8; border-radius: 14px; background: #FFFFFF; color: #15201C; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Cancel</button>
+</dialog>
 
 </div></template></body></html>
