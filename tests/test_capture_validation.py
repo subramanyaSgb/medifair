@@ -39,3 +39,29 @@ def test_capture_checks_photo_bytes_and_discards_old_consent(base_url):  # noqa:
         expect(page.get_by_role("status")).to_contain_text("does not match")
         expect(preview).to_be_disabled()
         browser.close()
+
+
+def test_file_limit_and_self_identified_prescription_cannot_upload(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page()
+        sent = []
+        page.route("**/api/v1/extractions", lambda route: (sent.append(route.request.url), route.abort()))
+        page.goto(base_url + "/?screen=capture")
+        picker = page.get_by_label("Choose bill photo or PDF")
+        preview = page.get_by_role("button", name="Preview exact image")
+        picker.set_input_files(
+            {"name": "oversized.png", "mimeType": "image/png", "buffer": PNG.ljust(8_000_001, b"\x00")}
+        )
+        expect(page.get_by_role("status")).to_contain_text("8 MB")
+        expect(preview).to_be_disabled()
+        picker.set_input_files({"name": "synthetic.png", "mimeType": "image/png", "buffer": PNG})
+        preview.click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="This is a prescription or not an itemised bill").click()
+        expect(page.get_by_role("status")).to_contain_text("Prescriptions and other documents")
+        expect(page.get_by_role("checkbox")).not_to_be_checked()
+        expect(preview).to_be_disabled()
+        expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
+        assert not sent
+        browser.close()

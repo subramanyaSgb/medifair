@@ -167,3 +167,44 @@ def test_both_provider_failures_do_not_expose_upstream_details(monkeypatch):
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "provider_unavailable"
     assert "private" not in response.text
+
+
+def test_groq_unsupported_document_never_returns_text_or_calls_backup(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "backup-test-key")
+    monkeypatch.setattr(extraction, "call_provider", lambda *args: {
+        "choices": [{"message": {"content": '{"document_type":"unsupported","text":"PRIVATE RX MOCK"}'}}]
+    })
+    monkeypatch.setattr(extraction, "call_ocr_space", lambda *args: (_ for _ in ()).throw(
+        AssertionError("An explicit unsupported classification must not trigger a second provider")
+    ))
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "unsupported_document"
+    assert "handwritten prescriptions" in response.json()["error"]["message"]
+    assert "PRIVATE RX MOCK" not in response.text
+
+
+def test_ocr_backup_conservative_prescription_header_rejection(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "test-only")
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    for sample, status in [
+        ("Medical prescription:\nPRIVATE RX MOCK\nTake one daily", 422),
+        ("Prescription\nTAX INVOICE\nTEST ITEM 1 5.00 5.00", 200),
+        ("Prescription\nTEST ITEM 1 5.00 5.00", 200),
+        ("Prescription charge 1 5.00 5.00", 200),
+    ]:
+        monkeypatch.setattr(extraction, "call_ocr_space", lambda *args, sample=sample: {
+            "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": sample}]
+        })
+        response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+        assert response.status_code == status
+        if status == 422:
+            assert response.json()["error"]["code"] == "unsupported_document"
+            assert "PRIVATE RX MOCK" not in response.text

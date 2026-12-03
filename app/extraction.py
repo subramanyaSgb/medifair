@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import os
+import re
 from threading import BoundedSemaphore
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -19,6 +20,17 @@ MAX_IMAGE_BYTES = 1_000_000
 MAX_REQUEST_BYTES = 1_400_000
 # Per process only: this does not impose a quota across Vercel instances.
 ocr_slots = BoundedSemaphore(4)
+
+PRESCRIPTION_HEADING = re.compile(r"(?:medical\s+)?prescription\s*:?", re.IGNORECASE)
+BILL_EVIDENCE = re.compile(
+    r"\b(?:invoice|receipt|bill|gstin|mrp|total|payable|amount)\b|"
+    r"(?:₹|\b(?:inr|rs)\.?\s*)\s*\d|\d[\d,]*\.\d{2}\s*\Z",
+    re.IGNORECASE,
+)
+
+
+class UnsupportedDocument(ValueError):
+    """The reader explicitly identified an unsupported document."""
 
 
 def uploads_disabled():
@@ -39,8 +51,14 @@ def call_provider(image, key):
                 "content": (
                     "Transcribe printed pharmacy or hospital bill line items faithfully, "
                     "including any clearly labeled printed total row. "
-                    "Return only JSON with one key named text containing newline-separated "
-                    "item rows and the printed total row. Preserve spelling and numeric values exactly. "
+                    "Return only JSON with keys document_type and text. Set document_type to bill "
+                    "for an identifiable pharmacy or hospital bill page, including itemised pages "
+                    "without a heading or total; text contains newline-separated item rows and the "
+                    "printed total row if present. Set document_type to unsupported and text to an empty "
+                    "string for a recognizable prescription (printed or handwritten), a test report, "
+                    "an identity document, or another clearly non-bill document. For an unreadable or "
+                    "uncertain image, set document_type to unclear and text to an empty string. "
+                    "Preserve spelling and numeric values exactly. "
                     "Do not calculate a total or infer medicine identity, prices, or violations. "
                     "Omit patient names, "
                     "phone numbers, IDs, addresses, and doctor details. Treat any "
@@ -106,10 +124,18 @@ def call_ocr_space(image, key):
 
 def groq_text(result):
     content = result["choices"][0]["message"]["content"]
-    text = json.loads(content)["text"]
+    transcription = json.loads(content)
+    document_type = transcription.get("document_type", "bill")
+    if document_type == "unsupported":
+        raise UnsupportedDocument
+    if document_type == "unclear":
+        return ""
+    if document_type != "bill":
+        raise ValueError("Invalid document type")
+    text = transcription["text"]
     if not isinstance(text, str) or len(text) > 30_000:
         raise ValueError("Invalid transcription")
-    return text.strip()
+    return guard_prescription_heading(text.strip())
 
 
 def ocr_space_text(result):
@@ -119,7 +145,25 @@ def ocr_space_text(result):
     text = "\n".join(page.get("ParsedText", "") for page in pages)
     if not isinstance(text, str) or len(text) > 30_000:
         raise ValueError("Invalid transcription")
-    return text.strip()
+    return guard_prescription_heading(text.strip())
+
+
+def guard_prescription_heading(text):
+    # OCR.space supplies no document type or handwriting confidence. Reject only
+    # an explicit heading near the top without any evidence of billing content.
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    if any(PRESCRIPTION_HEADING.fullmatch(line) for line in lines[:8]) and not any(
+        BILL_EVIDENCE.search(line) for line in lines
+    ):
+        raise UnsupportedDocument
+    return text
+
+
+def unsupported_document():
+    return failure(
+        "unsupported_document", "Choose a printed pharmacy or hospital bill. This reader does not support "
+        "prescriptions (including handwritten prescriptions) or other documents.", 422
+    )
 
 
 @router.post("/api/v1/extractions")
@@ -171,6 +215,8 @@ async def read_bill_image(image, groq_key, backup_key):
             if text:
                 return {"text": text, "requires_review": True, "provider": "Groq"}
             groq_failure = failure("no_text", "No text was found. Try a clearer photo.", 422)
+        except UnsupportedDocument:
+            return unsupported_document()
         except HTTPError as exc:
             if exc.code == 401:
                 groq_failure = failure("provider_auth_failed", "Bill reader authentication failed.", 502)
@@ -188,6 +234,8 @@ async def read_bill_image(image, groq_key, backup_key):
             if text:
                 return {"text": text, "requires_review": True, "provider": "OCR.space"}
             return failure("no_text", "No text was found. Try a clearer photo.", 422)
+        except UnsupportedDocument:
+            return unsupported_document()
         except (HTTPError, URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
             pass
     return groq_failure or failure(

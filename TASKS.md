@@ -17,14 +17,15 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 
 ## Capture and consent · FR-01–06
 
-- [ ] Real camera and file selection for JPEG, PNG, supported HEIC and PDFs.
-- [ ] Enforce five-page and eight-MB-per-file limits with content verification.
+- [x] Offer a camera picker and local JPEG, PNG, PDF, and still HEIC/HEIF file intake (HEIC requires a native browser decoder; otherwise export JPEG/PNG).
+- [x] Enforce the five-page PDF and 8 MB input limits after checking file content.
 - [x] Show Groq and OCR.space processing and retention notices before upload, with an unticked consent checkbox after the exact-image preview.
 - [x] Crop, rotate, resize to at most 1600 pixels and redact single JPEG/PNG images in the browser.
 - [x] Burn redactions into pixels, strip metadata through canvas JPEG re-encoding, and require an exact outgoing-image preview before consent and upload.
-- [ ] Support PDF page previews and per-page redaction.
+- [x] Render and redact each PDF page locally, require exact JPEG previews for all pages, and restart interrupted OCR at the first unread page.
 - [x] Show upload progress when available, permit cancellation while reading, and retry after network, timeout or provider failures without selecting the photo again.
-- [ ] Reject unsupported documents and handwritten prescriptions clearly.
+- [x] Reject unsupported file formats and block documents identified as prescriptions; require the user to confirm an itemised bill before OCR.
+- [ ] Validate camera intake and native HEIC on physical Android/iOS devices, and measure prescription detection for unclear handwriting.
 - [x] Keep sample flows available without paid API access.
 
 ## Extraction and review · FR-10–15
@@ -200,7 +201,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 ### Capture editing ? 3 December 2026
 - [x] Rotate and crop a single JPEG/PNG before OCR; image edits reset consent and review results.
 - [x] Resize the preview to at most 1600 pixels on its longest side and re-encode outgoing JPEG pixels.
-- [ ] Multi-page PDF/HEIC processing and exact outgoing-image review.
+- [x] Multi-page PDF and browser-supported HEIC processing with exact outgoing-image review; see physical-device coverage above.
 - [x] Groq vision evaluation with a synthetic receipt after deployment; the exposed key has been revoked and replaced in Vercel. On 3 December 2026, production v0.2.7 returned HTTP 200, transcribed the synthetic test item and required user review.
 - [x] OCR.space Engine 2 backup after Groq failure, with server-side keys, a shared consent gate, and provider-specific data notice.
 - [x] Verify production v0.2.8 with a synthetic image: Groq returned HTTP 200, text and review mode; `/healthz` confirmed the OCR.space backup key is configured on 3 December 2026.
