@@ -227,3 +227,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### On-device PDF intake
 - [x] Open one-page PDFs from the file picker with local rendering, redaction and exact JPEG preview. The original PDF never goes to OCR. Invalid, password-protected and multi-page PDFs are not sent. HEIC, multi-page review, and physical-device validation remain open.
+
+### Repeatable fictional receipt evaluation
+- [x] Add a deterministic clear, faded, skewed and blurred receipt fixture and scorer. Record the live primary/fallback readings, their exact-row scores, and the missed item in the blurred fixture. This is a small smoke test, not general OCR performance or a controlled provider outage. See [Synthetic receipt evaluation](docs/SYNTHETIC_RECEIPT_EVALUATION.md).
