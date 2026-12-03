@@ -100,7 +100,15 @@ async def extract(request: APIRequest):
         if not text:
             return failure("no_text", "No text was found. Try a clearer photo.", 422)
         return {"text": text, "requires_review": True, "provider": "Groq"}
-    except (HTTPError, URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+    except HTTPError as exc:
+        if exc.code == 401:
+            return failure("provider_auth_failed", "Bill reader authentication failed.", 502)
+        if exc.code == 429:
+            return failure("provider_rate_limited", "Bill reader rate limit reached. Try again later.", 503)
+        if exc.code == 400:
+            return failure("provider_request_rejected", "Bill reader rejected this request.", 502)
+        return failure("provider_unavailable", "Bill reading is temporarily unavailable.", 502)
+    except (URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError, IndexError):
         return failure(
             "provider_unavailable", "Bill reading is temporarily unavailable. Try again later.", 502
         )
