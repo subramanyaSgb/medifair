@@ -249,3 +249,35 @@ def test_malformed_or_truncated_groq_output_is_not_returned(reason, content, mon
     assert response.status_code == 502
     assert response.json()["error"]["code"] == "provider_unavailable"
     assert "PRIVATE MOCK" not in response.text
+
+
+@pytest.mark.parametrize("provider", ["Groq", "OCR.space"])
+def test_providers_drop_explicit_identity_lines_without_removing_charges(provider, monkeypatch):
+    import app.extraction as extraction
+
+    text = (
+        "Patient Name: Fictional Person\nDoctor: Sample Name\nUHID: MOCK 111\n"
+        "Patient phone: MOCK 222\nPatient address: Fictional Lane\n"
+        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\nTOTAL 30.00"
+    )
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
+    if provider == "Groq":
+        monkeypatch.setenv("GROQ_API_KEY", "test-only")
+        monkeypatch.setattr(extraction, "call_provider", lambda *args: {
+            "choices": [{"finish_reason": "stop", "message": {
+                "content": json.dumps({"document_type": "bill", "text": text})
+            }}]
+        })
+    else:
+        monkeypatch.setenv("OCR_SPACE_API_KEY", "test-only")
+        monkeypatch.setattr(extraction, "call_ocr_space", lambda *args: {
+            "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": text}]
+        })
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 200
+    assert response.json()["provider"] == provider
+    assert response.json()["text"] == (
+        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\nTOTAL 30.00"
+    )

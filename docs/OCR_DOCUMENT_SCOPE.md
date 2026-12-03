@@ -31,3 +31,12 @@ read the same consented image. A syntactically valid result is not evidence that
 `store` flag. This app does not request stateful storage; that is separate from Groq's [retention policy
 and account-level controls](https://console.groq.com/docs/your-data). Do not claim Zero Data Retention
 without verifying the production account configuration.
+
+## Labeled identity rows
+
+Both OCR paths drop standalone, clearly labeled patient and prescriber identity rows before
+returning text. This is a limited defense-in-depth filter for common colon-delimited labels.
+It does not guarantee removal of unlabeled, embedded, multiline, or multilingual personal
+details, and it works **after** the consented provider receives the edited image. Users must
+still redact every private field on-device and inspect the exact outgoing preview. The
+filter does not alter a charge line merely because its description contains “doctor.”
