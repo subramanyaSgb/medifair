@@ -212,3 +212,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Photo file validation
 - [x] Accept genuine JPEG/PNG from file providers that leave the MIME type blank or generic, reject type/content mismatches, and clear the previous photo and consent on replacement. Browser regression covers both valid generic MIME and invalid replacements. PDF and HEIC still require a separate capture workflow.
+
+### Confirmed arithmetic export
+- [x] Download a standalone, printable report for current, confirmed bill arithmetic. The export excludes the bill photo and raw OCR and does not make medicine-price claims. The browser print dialog can save it as PDF; a dedicated PDF download and production source citations are still open.
