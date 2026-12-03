@@ -253,6 +253,7 @@ class Component extends React.Component {
     }
     if (start === 'kendra') { st.pin = ''; }
     this.state = st;
+    this.setClearDialog = (element) => { this.clearDialog = element; };
   }
   componentDidMount() {
     this.navIndex = 0;
@@ -267,6 +268,25 @@ class Component extends React.Component {
       }
     };
     window.addEventListener('popstate', this.onPopState);
+  }
+  componentDidUpdate(_previousProps, previousState) {
+    var screenChanged = previousState.screen !== this.state.screen;
+    if (!previousState.confirmClear && this.state.confirmClear) {
+      this.clearDialog.showModal();
+      this.clearDialog.querySelector('[data-clear-cancel]').focus();
+    }
+    if (previousState.confirmClear && !this.state.confirmClear) {
+      if (this.clearDialog?.open) this.clearDialog.close();
+      if (!screenChanged && this.clearTrigger?.isConnected) this.clearTrigger.focus();
+      this.clearTrigger = null;
+    }
+    if (screenChanged) {
+      var heading = document.querySelector('#app h1, #app h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({preventScroll: true});
+      }
+    }
   }
   componentWillUnmount() { clearInterval(this.timer); clearTimeout(this.toastT); window.removeEventListener('popstate', this.onPopState); }
   go(screen, extra) {
@@ -326,19 +346,27 @@ class Component extends React.Component {
       steps: [1, 2, 3, 4].map(function (i) { return { bg: step && i <= step[0] ? '#0E5E50' : '#DCE0DA' }; }),
       setScroller: function (el) { self.scroller = el; },
       showBar: ['landing','consent','capture','review','findings','letter'].indexOf(scr) >= 0 && !(scr === 'capture' && !S.captured),
-      hasToast: !!S.toast, toast: S.toast, confirmClear: S.confirmClear,
+      hasToast: !!S.toast, toast: S.toast,
       prog: S.prog, progLabel: S.progLabel,
       langNote: function () { self.flash('Hindi and Kannada coming after native-speaker review.'); },
       back: function () {
         var map = { consent: 'landing', capture: 'consent', samples: 'landing', review: S.from, findings: 'review', letter: 'findings', kendra: S.prev, sources: S.prev };
         self.navigateBack(map[scr] || 'landing');
       },
-      askClear: function () { self.setState({ confirmClear: true }); },
-      cancelClear: function () { self.setState({ confirmClear: false }); },
+      setClearDialog: self.setClearDialog,
+      askClear: function (event) { self.clearTrigger = event.currentTarget; self.setState({ confirmClear: true }); },
+      cancelClear: function (event) { event.preventDefault(); self.setState({ confirmClear: false }); },
+      trapClearFocus: function (event) {
+        if (event.key !== 'Tab') return;
+        var buttons = event.currentTarget.querySelectorAll('button');
+        var first = buttons[0], last = buttons[buttons.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      },
       doClear: function () {
         clearInterval(self.timer);
         self.go('landing', { bill: null, letter: '', open: {}, edit: {}, tab: 'all', captured: false, redact: {}, consent: false, confirmClear: false, uploading: false });
-        self.navStates = self.navStates.map(function (state) { return Object.assign({}, state, { bill: null, letter: '', edit: {}, open: {}, consent: false }); });
+        self.navStates = self.navStates.map(function (state) { return Object.assign({}, state, { bill: null, letter: '', edit: {}, open: {}, consent: false, confirmClear: false }); });
         self.flash('Bill cleared from this phone.');
       },
       goConsent: function () { self.go('consent'); },
