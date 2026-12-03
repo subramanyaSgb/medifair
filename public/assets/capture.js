@@ -1,3 +1,7 @@
+const PRINTED_ADJUSTMENT_LABELS = {
+  discount:'Discount', tax:'Tax', other_charges:'Other charges', rounding:'Rounding',
+};
+
 /* This portable report is built entirely on the device, without photos or raw OCR. */
 function formatArithmeticReport(report) {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
@@ -7,10 +11,16 @@ function formatArithmeticReport(report) {
   const rows = report.lines.map((line, index) =>
     `<tr><th scope="row">${index + 1}. ${escape(line.description)}</th><td>${money(line.expected_amount)}</td><td>${money(line.amount)}</td><td>${money(line.difference)}</td></tr>`
   ).join('');
+  const reconciliation = report.adjustments ?
+    `<ul>${Object.entries(PRINTED_ADJUSTMENT_LABELS).filter(([key]) => key in report.adjustments)
+      .map(([key,label]) => `<li>${label}: ${money(report.adjustments[key])}</li>`).join('')}</ul>
+    <p>Reconciled total: ${money(report.reconciled_total)}</p>
+    <p>Reconciled total minus printed total: ${money(report.reconciled_difference)}</p>` : '';
   const totals = report.printed_total == null ?
     '<p>No printed total was compared.</p>' :
     `<p>Printed bill total: ${money(report.printed_total)}</p>
     <p>Item sum minus printed total: ${money(report.item_sum_difference)}</p>
+    ${reconciliation}
     <p>${escape(report.total_comparison_scope)}</p>`;
   return `<!doctype html>
 <html lang="en">
@@ -55,7 +65,7 @@ ${totals}
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.photoUrls = new Set();
@@ -87,7 +97,7 @@ class BillCapture extends React.Component {
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
-    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (file.size > 8000000) { this.setState({error:'Choose a photo under 8 MB.'}); return; }
     const declaredType = file.type.toLowerCase();
@@ -131,7 +141,7 @@ class BillCapture extends React.Component {
     this.requestToken++;
     this.request?.abort(); this.request = null;
     this.clearPhotoUrls();
-    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -183,7 +193,7 @@ class BillCapture extends React.Component {
       if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Crop it or choose a smaller photo.'}); return; }
       this.reviewVersion++;
       this.clearPhotoUrls();
-      this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
+      this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
     } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
   }
   read() {
@@ -198,7 +208,7 @@ class BillCapture extends React.Component {
       this.setState({busy:false,readPhase:'',error:message,retryable});
     };
     this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos();
-    this.setState({busy:true,readPhase:'Sending image',error:'',retryable:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({busy:true,readPhase:'Sending image',error:'',retryable:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     request.upload.onprogress = event => {
       if (active()) this.setState({readPhase:event.lengthComputable?`Sending image: ${Math.round(event.loaded/event.total*100)}%`:'Sending image'});
     };
@@ -240,7 +250,7 @@ class BillCapture extends React.Component {
     for (const raw of lines) {
       const totalMatch = raw.match(/^(?:grand\s+total|net\s+payable|total)\s*[:\-]?\s*(?:\u20b9|Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i);
       if (totalMatch) totalCandidates.push({raw,value:totalMatch[1].replace(/,/g,'')});
-      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|discount|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
+      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
       if (match) items.push({id:this.nextItem++,raw,description:match[1],quantity:match[2],unit_price:match[3].replace(/,/g,''),amount:match[4].replace(/,/g,''),confirmed:false,photoCrop:''});
@@ -249,7 +259,7 @@ class BillCapture extends React.Component {
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
     const suggestion = totalCandidates.length===1 ? totalCandidates[0] : null;
-    this.setState({items:items.slice(0,100),otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
+    this.setState({items:items.slice(0,100),otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
   }
   photoPoint(event) {
     const rect = this.reviewPhoto.current.getBoundingClientRect();
@@ -291,13 +301,41 @@ class BillCapture extends React.Component {
   validTotal() {
     return !this.state.printedTotal || (/^\d+(?:\.\d{1,2})?$/.test(this.state.printedTotal) && Number(this.state.printedTotal)<=100000000);
   }
+  enteredAdjustments(s = this.state) {
+    return Object.fromEntries(Object.entries(s.adjustments).filter(([,value]) => value !== ''));
+  }
+  validAdjustments(s = this.state) {
+    const entries = Object.entries(this.enteredAdjustments(s));
+    return !entries.length || (!!s.printedTotal && this.validTotal() && entries.every(([key,value]) =>
+      (key === 'rounding' ? /^[+-]?\d+(?:\.\d{1,2})?$/ : /^\d+(?:\.\d{1,2})?$/).test(value) &&
+      Math.abs(Number(value)) <= 100000000));
+  }
+  adjustPrintedValue(key, value) {
+    this.reviewVersion++;
+    this.setState(s=>({adjustments:{...s.adjustments,[key]:value},adjustmentsConfirmed:false,report:null,checking:false}));
+  }
+  renderAdjustments(h, s) {
+    if (!s.printedTotal || !this.validTotal()) return null;
+    const labels = [['discount','Printed discount'],['tax','Printed tax'],
+      ['other_charges','Printed other charges'],['rounding','Printed rounding']];
+    return h('details',{className:'other-lines'}, h('summary',null,'Add printed bill adjustments'),
+      h('p',null,'Only enter bill-level amounts shown separately from the item amounts. Leave the rest blank. Enter discounts as positive amounts and rounding with a minus sign if it reduces the total.'),
+      ...labels.map(([key,label])=>h('label',{key,style:{display:'block',margin:'8px 0'}},label,
+        h('input',{value:s.adjustments[key]||'',inputMode:key==='rounding'?'text':'decimal',
+          style:{display:'block',width:'100%',boxSizing:'border-box'},onChange:e=>this.adjustPrintedValue(key,e.target.value)}))),
+      !this.validAdjustments(s) && h('p',{role:'status'},'Enter amounts with up to two decimal places. Only rounding can be negative.'),
+      Object.keys(this.enteredAdjustments(s)).length>0 && h('label',{className:'item-confirm'},
+        h('input',{type:'checkbox',checked:s.adjustmentsConfirmed,disabled:!this.validAdjustments(s),
+          onChange:e=>{this.reviewVersion++;this.setState({adjustmentsConfirmed:e.target.checked,report:null,checking:false});}}),
+        'I checked these adjustments against the photo'));
+  }
   async checkItems() {
-    const items = this.state.items;
-    if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || this.state.checking) return;
+    const items = this.state.items, adjustments = this.enteredAdjustments();
+    if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || !this.validAdjustments() || (Object.keys(adjustments).length && !this.state.adjustmentsConfirmed) || this.state.checking) return;
     const revision = ++this.reviewVersion;
     this.setState({checking:true,error:'',report:null});
     try {
-      const response = await fetch('/api/v1/bill-reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed})});
+      const response = await fetch('/api/v1/bill-reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json();
       if (!response.ok) throw new Error(report.error?.message || 'Check the entries and try again.');
       if (revision === this.reviewVersion) this.setState({report});
@@ -336,8 +374,8 @@ class BillCapture extends React.Component {
           h('div',{className:'printed-total-card'},h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
-            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal',onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,report:null,checking:false});}})),
-            s.printedTotal && h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.totalConfirmed,disabled:!this.validTotal(),onChange:e=>{this.reviewVersion++;this.setState({totalConfirmed:e.target.checked,report:null,checking:false});}}),'I checked the printed total against the photo')),
+            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal',onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
+            s.printedTotal && h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.totalConfirmed,disabled:!this.validTotal(),onChange:e=>{this.reviewVersion++;this.setState({totalConfirmed:e.target.checked,report:null,checking:false});}}),'I checked the printed total against the photo'), this.renderAdjustments(h,s)),
           h('div',{className:'review-count'},h('strong',null,`${s.items.length} item${s.items.length===1?'':'s'} to review`),h('span',null,`${s.items.filter(item=>item.confirmed).length} confirmed`)),
           h('div',{className:'item-list'},s.items.map((item,index)=>h('fieldset',{key:item.id,className:'bill-item'},h('legend',null,`Item ${index+1}`),
             item.photoCrop ? h('img',{className:'item-photo-crop',src:item.photoCrop,alt:`Photo area for item ${index+1}`}) : h('p',{className:'item-photo-empty'},'Use the full photo or attach the matching area.'),
@@ -353,10 +391,15 @@ class BillCapture extends React.Component {
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.otherLinesReviewed,onChange:e=>{this.reviewVersion++;this.setState({otherLinesReviewed:e.target.checked,report:null,checking:false});}}),'I checked the other OCR lines for missed items')),
           s.otherLines.length>0 && !s.otherLinesReviewed && h('p',{className:'review-reminder'},'Open the other OCR lines and mark them reviewed before checking.'),
           h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],report:null,checking:false});}},'Add missing item'),
-            h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed)||!this.validTotal()||(s.printedTotal&&!s.totalConfirmed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
+            h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed)||!this.validTotal()||(s.printedTotal&&!s.totalConfirmed)||!this.validAdjustments(s)||(Object.keys(this.enteredAdjustments(s)).length&&!s.adjustmentsConfirmed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
       s.report && h('section',{className:'review-results'},h('h2',null,'Bill arithmetic'),h('p',null,`Source: ${s.report.source} \u00b7 Checked ${s.report.checked_on}`),
         h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
-        s.report.printed_total !== null && h('div',{className:'printed-total-result'},h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),h('p',null,s.report.total_comparison_scope)),
+        s.report.printed_total !== null && h('div',{className:'printed-total-result'},h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),s.report.adjustments && h('div',null,
+          h('ul',null,Object.entries(PRINTED_ADJUSTMENT_LABELS).filter(([key])=>key in s.report.adjustments)
+            .map(([key,label])=>h('li',{key},`${label}: ₹${s.report.adjustments[key]}`))),
+          h('p',null,`Reconciled total: ₹${s.report.reconciled_total}`),
+          h('p',null,`Reconciled total minus printed total: ₹${s.report.reconciled_difference}`)),
+          h('p',null,s.report.total_comparison_scope)),
         h('p',null,'A difference is a question to check, not a confirmed overcharge. Discounts, taxes, rounding or pack units may explain it.'),
         h('button',{type:'button',onClick:()=>this.downloadArithmeticReport()},'Download printable report'),
         h('p',null,'The downloaded file contains your confirmed entries, not the bill photo. Open it to print or save as PDF using your browser. Keep it private.'),
@@ -386,7 +429,7 @@ class BillCapture extends React.Component {
           h('button',{className:'capture-primary',disabled:!s.preparedImage||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
-          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
+          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems());
   }
 }
