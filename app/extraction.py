@@ -53,7 +53,11 @@ def call_provider(image, key):
     request = Request(
         "https://api.groq.com/openai/v1/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "User-Agent": "MediFair/0.2.7 (https://medifair.vercel.app)",
+        },
         method="POST",
     )
     with urlopen(request, timeout=25) as response:
