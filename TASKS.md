@@ -23,7 +23,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Crop, rotate, resize to at most 1600 pixels and redact single JPEG/PNG images in the browser.
 - [x] Burn redactions into pixels, strip metadata through canvas JPEG re-encoding, and require an exact outgoing-image preview before consent and upload.
 - [ ] Support PDF page previews and per-page redaction.
-- [ ] Upload progress, cancellation and recoverable network failures.
+- [x] Show upload progress when available, permit cancellation while reading, and retry after network, timeout or provider failures without selecting the photo again.
 - [ ] Reject unsupported documents and handwritten prescriptions clearly.
 - [x] Keep sample flows available without paid API access.
 

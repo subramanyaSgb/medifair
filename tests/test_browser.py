@@ -158,7 +158,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.10")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.11")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         assert bytes(preview_bytes) == base64.b64decode(sent[0]["image"].split(",", 1)[1])
@@ -387,4 +387,47 @@ def test_capture_rotation_and_crop_reset_consent(base_url):
         page.get_by_role("button", name="Preview exact image").click()
         expect(page.get_by_alt_text("Exact image to be sent for reading")).to_be_visible()
         expect(consent).to_be_enabled()
+        browser.close()
+
+
+@pytest.mark.parametrize("first_failure", ["cancel", "network"])
+def test_ocr_upload_can_retry_without_reselecting_image(base_url, first_failure):
+    import base64
+
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.set_default_timeout(5000)
+        calls = []
+
+        def provider(route):
+            calls.append(route)
+            if len(calls) == 1:
+                if first_failure == "network":
+                    route.abort("failed")
+                return
+            route.fulfill(json={"text": "RETRY ITEM 1 5.00 5.00", "requires_review": True})
+
+        page.route("**/api/v1/extractions", provider)
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        if first_failure == "cancel":
+            expect(page.get_by_role("button", name="Cancel reading")).to_be_visible()
+            expect(page.get_by_role("status")).to_contain_text(
+                re.compile("Sending image|Reading bill text")
+            )
+            page.get_by_role("button", name="Cancel reading").click()
+        expect(page.get_by_role("button", name="Retry reading")).to_be_visible()
+        expect(page.get_by_alt_text("Exact image to be sent for reading")).to_be_visible()
+        page.get_by_role("button", name="Retry reading").click()
+        expect(page.get_by_label("Extracted bill text")).to_have_value("RETRY ITEM 1 5.00 5.00")
+        assert len(calls) == 2
         browser.close()

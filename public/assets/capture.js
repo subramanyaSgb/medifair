@@ -2,16 +2,17 @@
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.photoUrls = new Set();
-    this.controller = null;
+    this.request = null;
+    this.requestToken = 0;
     this.version = 0;
     this.reviewVersion = 0;
     this.nextItem = 1;
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.controller?.abort(); this.clearPhotoUrls(); }
+  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.clearPhotoUrls(); }
   photoUrl(dataUrl) {
     const encoded = dataUrl.split(',')[1];
     const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
@@ -26,9 +27,10 @@ class BillCapture extends React.Component {
     const file = event.target.files[0];
     const version = ++this.version;
     this.reviewVersion++;
-    this.controller?.abort();
+    this.requestToken++;
+    this.request?.abort(); this.request = null;
     this.clearPhotoUrls();
-    this.setState({ready:false, consent:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (!['image/jpeg','image/png'].includes(file.type) || file.size > 8000000) {
       this.setState({error:'Choose a JPEG or PNG photo under 8 MB.'}); return;
@@ -50,8 +52,10 @@ class BillCapture extends React.Component {
   }
   invalidateImage() {
     this.reviewVersion++;
+    this.requestToken++;
+    this.request?.abort(); this.request = null;
     this.clearPhotoUrls();
-    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,error:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -103,24 +107,54 @@ class BillCapture extends React.Component {
       if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Crop it or choose a smaller photo.'}); return; }
       this.reviewVersion++;
       this.clearPhotoUrls();
-      this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:''});
+      this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
     } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
   }
-  async read() {
+  read() {
     if (!this.state.ready || !this.state.preparedImage || !this.state.consent || this.state.busy) return;
     const image = this.state.preparedImage;
-    this.controller = new AbortController();
-    const timer = setTimeout(() => this.controller?.abort(),35000);
-    this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos(); this.setState({busy:true,error:'',text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
-    try {
-      const response = await fetch('/api/v1/extractions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,consent:true}),signal:this.controller.signal});
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error?.message || 'Could not read this bill.');
-      const reviewImage = this.photoUrl(image);
+    const request = new XMLHttpRequest(), token = ++this.requestToken;
+    this.request = request;
+    const active = () => token === this.requestToken && this.request === request;
+    const fail = (message,retryable=true) => {
+      if (!active()) return;
+      this.request = null;
+      this.setState({busy:false,readPhase:'',error:message,retryable});
+    };
+    this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos();
+    this.setState({busy:true,readPhase:'Sending image',error:'',retryable:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    request.upload.onprogress = event => {
+      if (active()) this.setState({readPhase:event.lengthComputable?`Sending image: ${Math.round(event.loaded/event.total*100)}%`:'Sending image'});
+    };
+    request.upload.onload = () => { if (active()) this.setState({readPhase:'Reading bill text'}); };
+    request.onload = () => {
+      if (!active()) return;
+      let result;
+      try { result = JSON.parse(request.responseText); }
+      catch { fail('The reader returned an incomplete response. Try again.'); return; }
+      if (request.status < 200 || request.status >= 300) {
+        fail(result?.error?.message || 'Could not read this bill. Try again.',request.status >= 500 || request.status === 429 || request.status === 408);
+        return;
+      }
+      if (!result || typeof result.text !== 'string' || !result.text.trim() || result.text.length > 30000) {
+        fail('No readable bill text was returned. Try a clearer photo.',false); return;
+      }
+      let reviewImage;
+      try { reviewImage = this.photoUrl(image); }
+      catch { fail('The bill was read, but its photo could not be displayed. Please retry.'); return; }
       this.releasePhotoUrl(this.state.previewUrl);
-      this.setState({text:result.text,preparedImage:'',previewUrl:'',consent:false,reviewImage,photoReady:false,provider:result.provider || ''});
-    } catch (error) { this.setState({error:error.name === 'AbortError' ? 'Reading stopped. Please retry.' : error.message}); }
-    finally { clearTimeout(timer); this.setState({busy:false}); }
+      this.request = null;
+      this.setState({busy:false,readPhase:'',error:'',retryable:false,text:result.text,preparedImage:'',previewUrl:'',consent:false,reviewImage,photoReady:false,provider:result.provider || ''});
+    };
+    request.onerror = () => fail('Connection lost while reading. Check your connection and retry.');
+    request.onabort = () => fail('Reading stopped. If upload finished, the provider may already have received the image. You can retry with this preview.');
+    request.ontimeout = () => fail('Reading took too long. Please retry.');
+    try {
+      request.open('POST','/api/v1/extractions');
+      request.timeout = 35000;
+      request.setRequestHeader('Content-Type','application/json');
+      request.send(JSON.stringify({image,consent:true}));
+    } catch { fail('Could not send this image. Check your connection and retry.'); }
   }
   prepare() {
     this.reviewVersion++;
@@ -243,8 +277,9 @@ class BillCapture extends React.Component {
           h('button',{type:'button',disabled:!s.ready||s.busy,onClick:()=>this.preview()},'Preview exact image'),
           s.previewUrl && h('div',{className:'outgoing-preview'},h('img',{src:s.previewUrl,alt:'Exact image to be sent for reading'}),h('p',null,'Check every visible name, ID and other detail before you agree. Editing the photo requires a new preview.')),
           h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.preparedImage||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I inspected the exact image, hid personal details, and agree to send it to Groq or OCR.space for text reading.'),
-          h('button',{className:'capture-primary',disabled:!s.preparedImage||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':'Read redacted bill'),
-          h('p',{role:'status'},s.error),
+          h('button',{className:'capture-primary',disabled:!s.preparedImage||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
+          s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
+          h('p',{role:'status'},s.busy?s.readPhase:s.error),
           s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems());
   }
