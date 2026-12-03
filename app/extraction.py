@@ -57,7 +57,7 @@ def call_provider(image, key):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "MediFair/0.2.8 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.9 (https://medifair.vercel.app)",
         },
         method="POST",
     )
@@ -84,7 +84,7 @@ def call_ocr_space(image, key):
         headers={
             "apikey": key,
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "MediFair/0.2.8 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.9 (https://medifair.vercel.app)",
         },
         method="POST",
     )
