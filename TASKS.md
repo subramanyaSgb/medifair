@@ -233,3 +233,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Reference snapshot integrity foundation
 - [x] Implement and test an offline manifest/CSV validator for provenance fields, effective dates, checksum, counts, required columns and uniqueness. Passing the validator does not indicate official approval or authorize use. Live ingestion, SQLite publication, licensed catalogues, price decisions and Kendra data remain disabled.
+
+### Findings screen accessibility
+- [x] Provide a visible heading and keyboard focus target, wrap toggle filters at narrow widths, show focus inside result cards, and announce the visible result count. Automated coverage spans six requested browser widths and the sample confirmation-to-findings flow. This is not a full WCAG or physical-device certification.
