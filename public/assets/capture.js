@@ -2,7 +2,7 @@
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, cropMode:false,cropRect:null,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.photoUrls = new Set();
@@ -28,7 +28,7 @@ class BillCapture extends React.Component {
     this.reviewVersion++;
     this.controller?.abort();
     this.clearPhotoUrls();
-    this.setState({ready:false, consent:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({ready:false, consent:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (!['image/jpeg','image/png'].includes(file.type) || file.size > 8000000) {
       this.setState({error:'Choose a JPEG or PNG photo under 8 MB.'}); return;
@@ -51,7 +51,7 @@ class BillCapture extends React.Component {
   invalidateImage() {
     this.reviewVersion++;
     this.clearPhotoUrls();
-    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,error:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,error:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -96,18 +96,29 @@ class BillCapture extends React.Component {
     ctx.fillRect(Math.min(this.start[0],end[0]),Math.min(this.start[1],end[1]),Math.max(8,Math.abs(end[0]-this.start[0])),Math.max(8,Math.abs(end[1]-this.start[1])));
     this.start = null; this.invalidateImage();
   }
+  preview() {
+    if (!this.state.ready || this.state.busy) return;
+    try {
+      const image = this.canvas.current.toDataURL('image/jpeg',0.85);
+      if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Crop it or choose a smaller photo.'}); return; }
+      this.reviewVersion++;
+      this.clearPhotoUrls();
+      this.setState({preparedImage:image,previewUrl:this.photoUrl(image),consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:''});
+    } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
+  }
   async read() {
-    if (!this.state.ready || !this.state.consent || this.state.busy) return;
-    const image = this.canvas.current.toDataURL('image/jpeg',0.85);
-    if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Choose a smaller photo.'}); return; }
+    if (!this.state.ready || !this.state.preparedImage || !this.state.consent || this.state.busy) return;
+    const image = this.state.preparedImage;
     this.controller = new AbortController();
     const timer = setTimeout(() => this.controller?.abort(),35000);
-    this.reviewVersion++; this.clearPhotoUrls(); this.setState({busy:true,error:'',text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos(); this.setState({busy:true,error:'',text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     try {
       const response = await fetch('/api/v1/extractions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,consent:true}),signal:this.controller.signal});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message || 'Could not read this bill.');
-      this.setState({text:result.text,reviewImage:this.photoUrl(image),photoReady:false,provider:result.provider || ''});
+      const reviewImage = this.photoUrl(image);
+      this.releasePhotoUrl(this.state.previewUrl);
+      this.setState({text:result.text,preparedImage:'',previewUrl:'',consent:false,reviewImage,photoReady:false,provider:result.provider || ''});
     } catch (error) { this.setState({error:error.name === 'AbortError' ? 'Reading stopped. Please retry.' : error.message}); }
     finally { clearTimeout(timer); this.setState({busy:false}); }
   }
@@ -228,9 +239,11 @@ class BillCapture extends React.Component {
             s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
           s.ready && h('p',null,'To undo redactions, choose the original photo again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),
-          h('p',null,'Only the edited image is sent. Groq reads it first; OCR.space may receive it if Groq cannot. The original file is not uploaded. This screen keeps the image and text in memory until you leave or reload. Groq may retain inputs and outputs for up to 30 days; OCR.space says it deletes uploaded documents after processing.'),
-          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.ready||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I have hidden personal details and agree to send this edited image to Groq or OCR.space for text reading.'),
-          h('button',{className:'capture-primary',disabled:!s.ready||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':'Read redacted bill'),
+          h('p',null,'First inspect the exact JPEG that will leave your device. It contains the redactions you drew; the original file is not uploaded. Groq reads it first and OCR.space may receive it if Groq cannot. Groq may retain inputs and outputs for up to 30 days; OCR.space says it deletes uploaded documents after processing.'),
+          h('button',{type:'button',disabled:!s.ready||s.busy,onClick:()=>this.preview()},'Preview exact image'),
+          s.previewUrl && h('div',{className:'outgoing-preview'},h('img',{src:s.previewUrl,alt:'Exact image to be sent for reading'}),h('p',null,'Check every visible name, ID and other detail before you agree. Editing the photo requires a new preview.')),
+          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.preparedImage||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I inspected the exact image, hid personal details, and agree to send it to Groq or OCR.space for text reading.'),
+          h('button',{className:'capture-primary',disabled:!s.preparedImage||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':'Read redacted bill'),
           h('p',{role:'status'},s.error),
           s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems());
