@@ -52,3 +52,4 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .review-reminder{font-size:14px;color:#6a4e14}.review-limit{padding:12px 16px;border:1px solid #c9a867;border-radius:10px;background:#fff7e6;color:#60451c!important}
 .outgoing-preview{margin:16px 0;padding:14px;border:1px solid #8fb5aa;border-radius:12px;background:#f4f8f6}.outgoing-preview img{display:block;width:100%;max-height:340px;object-fit:contain;background:#fff;border:1px solid #dce0da;border-radius:8px}.outgoing-preview p{font-size:14px;margin:10px 0 0}.capture-consent input{width:20px;height:20px;flex-shrink:0;accent-color:#0e5e50}
 .bill-capture .cancel-reading{width:100%;margin-top:10px}
+.capture-inputs{display:flex;gap:18px;flex-wrap:wrap}.capture-inputs label{min-width:0;flex:1 1 210px;font-weight:600}.capture-inputs input[type=file]{margin:8px 0 20px;font-weight:400}@media(max-width:699px){.capture-inputs{gap:0}}
