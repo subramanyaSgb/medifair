@@ -1,10 +1,11 @@
-"""In-memory Groq vision adapter. Credentials and bill contents never enter logs."""
+"""In-memory Groq vision reader with OCR.space backup. Never log bill contents."""
 
 import base64
 import binascii
 import json
 import os
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from fastapi import APIRouter
@@ -56,21 +57,67 @@ def call_provider(image, key):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "MediFair/0.2.7 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.8 (https://medifair.vercel.app)",
         },
         method="POST",
     )
-    with urlopen(request, timeout=25) as response:
+    with urlopen(request, timeout=18) as response:
         result = response.read(2_000_001)
         if len(result) > 2_000_000:
             raise ValueError("Provider response too large")
         return json.loads(result)
 
 
+def call_ocr_space(image, key):
+    """Submit only the consented edited pixels when Groq fails or is unconfigured."""
+    request = Request(
+        "https://api.ocr.space/parse/image",
+        data=urlencode(
+            {
+                "base64Image": image,
+                "OCREngine": "2",
+                "isTable": "true",
+                "isOverlayRequired": "false",
+                "isCreateSearchablePdf": "false",
+            }
+        ).encode(),
+        headers={
+            "apikey": key,
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "MediFair/0.2.8 (https://medifair.vercel.app)",
+        },
+        method="POST",
+    )
+    with urlopen(request, timeout=12) as response:
+        result = response.read(2_000_001)
+        if len(result) > 2_000_000:
+            raise ValueError("Provider response too large")
+        return json.loads(result)
+
+
+def groq_text(result):
+    content = result["choices"][0]["message"]["content"]
+    text = json.loads(content)["text"]
+    if not isinstance(text, str) or len(text) > 30_000:
+        raise ValueError("Invalid transcription")
+    return text.strip()
+
+
+def ocr_space_text(result):
+    if result.get("IsErroredOnProcessing"):
+        raise ValueError("OCR processing failed")
+    pages = result.get("ParsedResults") or []
+    text = "\n".join(page.get("ParsedText", "") for page in pages)
+    if not isinstance(text, str) or len(text) > 30_000:
+        raise ValueError("Invalid transcription")
+    return text.strip()
+
+
 @router.post("/api/v1/extractions")
 async def extract(request: APIRequest):
-    key = os.environ.get("GROQ_API_KEY")
-    if not key:
+    groq_key = os.environ.get("GROQ_API_KEY")
+    backup_key = os.environ.get("OCR_SPACE_API_KEY")
+    if not (groq_key or backup_key):
         return failure("ocr_unavailable", "Bill reading is awaiting provider setup.", 503)
     body = bytearray()
     async for chunk in request.stream():
@@ -95,24 +142,32 @@ async def extract(request: APIRequest):
             raise ValueError("Invalid signature")
     except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
         return failure("invalid_image", "Confirm consent and choose a JPEG or PNG under 1 MB.", 422)
-    try:
-        result = await run_in_threadpool(call_provider, image, key)
-        content = result["choices"][0]["message"]["content"]
-        text = json.loads(content)["text"].strip()
-        if not isinstance(text, str) or len(text) > 30_000:
-            raise ValueError("Invalid transcription")
-        if not text:
+    groq_failure = None
+    if groq_key:
+        try:
+            text = groq_text(await run_in_threadpool(call_provider, image, groq_key))
+            if text:
+                return {"text": text, "requires_review": True, "provider": "Groq"}
+            groq_failure = failure("no_text", "No text was found. Try a clearer photo.", 422)
+        except HTTPError as exc:
+            if exc.code == 401:
+                groq_failure = failure("provider_auth_failed", "Bill reader authentication failed.", 502)
+            elif exc.code == 429:
+                groq_failure = failure(
+                    "provider_rate_limited", "Bill reader rate limit reached. Try again later.", 503
+                )
+            elif exc.code == 400:
+                groq_failure = failure("provider_request_rejected", "Bill reader rejected this request.", 502)
+        except (URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError, IndexError):
+            pass
+    if backup_key:
+        try:
+            text = ocr_space_text(await run_in_threadpool(call_ocr_space, image, backup_key))
+            if text:
+                return {"text": text, "requires_review": True, "provider": "OCR.space"}
             return failure("no_text", "No text was found. Try a clearer photo.", 422)
-        return {"text": text, "requires_review": True, "provider": "Groq"}
-    except HTTPError as exc:
-        if exc.code == 401:
-            return failure("provider_auth_failed", "Bill reader authentication failed.", 502)
-        if exc.code == 429:
-            return failure("provider_rate_limited", "Bill reader rate limit reached. Try again later.", 503)
-        if exc.code == 400:
-            return failure("provider_request_rejected", "Bill reader rejected this request.", 502)
-        return failure("provider_unavailable", "Bill reading is temporarily unavailable.", 502)
-    except (URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError, IndexError):
-        return failure(
-            "provider_unavailable", "Bill reading is temporarily unavailable. Try again later.", 502
-        )
+        except (HTTPError, URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+            pass
+    return groq_failure or failure(
+        "provider_unavailable", "Bill reading is temporarily unavailable. Try again later.", 502
+    )
