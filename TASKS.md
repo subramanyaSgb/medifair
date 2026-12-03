@@ -200,4 +200,4 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Rotate and crop a single JPEG/PNG before OCR; image edits reset consent and review results.
 - [x] Resize the preview to at most 1600 pixels on its longest side and re-encode outgoing JPEG pixels.
 - [ ] Multi-page PDF/HEIC processing and exact outgoing-image review.
-- [ ] Groq vision evaluation with a synthetic receipt after deployment; the exposed key has been revoked and replaced in Vercel.
+- [x] Groq vision evaluation with a synthetic receipt after deployment; the exposed key has been revoked and replaced in Vercel. On 3 December 2026, production v0.2.7 returned HTTP 200, transcribed the synthetic test item and required user review.
