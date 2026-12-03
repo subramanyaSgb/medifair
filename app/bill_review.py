@@ -6,10 +6,11 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, StrictBool, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 
 router = APIRouter()
 Money = Annotated[Decimal, Field(ge=0, le=100000000, max_digits=11, decimal_places=2)]
+SignedMoney = Annotated[Decimal, Field(ge=-100000000, le=100000000, max_digits=11, decimal_places=2)]
 Quantity = Annotated[Decimal, Field(gt=0, le=100000, max_digits=9, decimal_places=3)]
 
 
@@ -21,10 +22,26 @@ class BillLine(BaseModel):
     confirmed: StrictBool = False
 
 
+class PrintedAdjustments(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    discount: Money | None = None
+    tax: Money | None = None
+    other_charges: Money | None = None
+    rounding: SignedMoney | None = None
+
+    def applied(self) -> dict[str, Decimal]:
+        values = self.model_dump(exclude_none=True)
+        if "discount" in values:
+            values["discount"] = -values["discount"]
+        return values
+
+
 class BillReview(BaseModel):
     lines: Annotated[list[BillLine], Field(min_length=1, max_length=100)]
     printed_total: Money | None = None
     total_confirmed: StrictBool = False
+    adjustments: PrintedAdjustments | None = None
+    adjustments_confirmed: StrictBool = False
 
 
 def money(value):
@@ -51,8 +68,25 @@ def review_bill(bill: BillReview):
             }},
             status_code=422,
         )
+    adjustments = bill.adjustments.applied() if bill.adjustments is not None else {}
+    if adjustments and bill.printed_total is None:
+        return JSONResponse(
+            {"error": {
+                "code": "adjustments_require_total",
+                "message": "Enter and confirm the printed total to reconcile adjustments.",
+            }},
+            status_code=422,
+        )
+    if adjustments and not bill.adjustments_confirmed:
+        return JSONResponse(
+            {"error": {
+                "code": "unconfirmed_adjustments",
+                "message": "Confirm these printed adjustments against the photo first.",
+            }},
+            status_code=422,
+        )
     item_total = sum((line.amount for line in bill.lines), Decimal(0))
-    return {
+    report = {
         "source": "User-confirmed bill entries",
         "checked_on": date.today().isoformat(),
         "reference_status": "unavailable",
@@ -73,3 +107,15 @@ def review_bill(bill: BillReview):
             for line in bill.lines
         ],
     }
+    if adjustments and bill.printed_total is not None:
+        reconciled = item_total + sum(adjustments.values(), Decimal(0))
+        report.update(
+            adjustments={name: money(amount) for name, amount in adjustments.items()},
+            reconciled_total=money(reconciled),
+            reconciled_difference=money(reconciled - bill.printed_total),
+            total_comparison_scope=(
+                "Confirmed item amounts and entered bill-level adjustments only. "
+                "Unentered adjustments and tax rates are not inferred."
+            ),
+        )
+    return report

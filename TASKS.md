@@ -221,3 +221,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### OCR request concurrency
 - [x] Limit provider reads to four concurrent requests per process, including the fallback path. A full instance sends a retryable response rather than queueing more provider calls. Global quotas and bot challenges are separate operational controls and remain open.
+
+### Confirmed bill-level adjustments
+- [x] Reconcile the printed total with separately confirmed discounts, taxes, other bill-level charges and signed rounding. Keep the legacy item-only comparison when no adjustments are supplied. This checks entered arithmetic only; duplicate charge detection and verified tax or pricing rules are still open.
