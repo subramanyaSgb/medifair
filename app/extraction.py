@@ -5,6 +5,7 @@ import binascii
 import json
 import os
 import re
+import unicodedata
 from threading import BoundedSemaphore
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -38,6 +39,25 @@ BILL_EVIDENCE = re.compile(
     r"(?:₹|\b(?:inr|rs)\.?\s*)\s*\d|\d[\d,]*\.\d{2}\s*\Z",
     re.IGNORECASE,
 )
+
+
+IDENTITY_ROW = re.compile(
+    r"^(?:(?:patient|customer|doctor|prescriber|consultant|attending physician|referred by)"
+    r"(?:[ /]+(?:name|id|address|dob|date of birth|age|gender|sex|phone|mobile|email|"
+    r"registration(?:\s+(?:no\.?|number))?))?"
+    r"|uhid|mrn|patient no\.?|patient number|aadhaar(?:\s+(?:no\.?|number))?"
+    r"|date of birth|dob|phone(?:\s+(?:no\.?|number))?|mobile(?:\s+(?:no\.?|number))?"
+    r"|email|e-mail)\s*[:=]",
+    re.IGNORECASE,
+)
+
+
+def drop_labeled_identity_rows(text):
+    # Match a normalized copy of each label; never normalize medicine names or amounts.
+    return "\n".join(
+        line for line in text.splitlines()
+        if not IDENTITY_ROW.match(unicodedata.normalize("NFKC", line).lstrip())
+    ).strip()
 
 
 class UnsupportedDocument(ValueError):
@@ -163,7 +183,7 @@ def groq_text(result):
     text = transcription["text"]
     if document_type != "bill" or not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
-    return guard_prescription_heading(text.strip())
+    return drop_labeled_identity_rows(guard_prescription_heading(text.strip()))
 
 def ocr_space_text(result):
     if result.get("IsErroredOnProcessing"):
@@ -172,7 +192,7 @@ def ocr_space_text(result):
     text = "\n".join(page.get("ParsedText", "") for page in pages)
     if not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
-    return guard_prescription_heading(text.strip())
+    return drop_labeled_identity_rows(guard_prescription_heading(text.strip()))
 
 
 def guard_prescription_heading(text):
