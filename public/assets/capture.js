@@ -31,18 +31,35 @@ class BillCapture extends React.Component {
     this.requestToken++;
     this.request?.abort(); this.request = null;
     this.clearPhotoUrls();
-    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, report:null, checking:false, busy:false,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.start = null;
+    const previousCanvas = this.canvas.current;
+    if (previousCanvas) previousCanvas.width = previousCanvas.width;
+    this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (file.size > 8000000) { this.setState({error:'Choose a photo under 8 MB.'}); return; }
-    if (!['image/jpeg','image/png'].includes(file.type)) {
-      const type = file.type.toLowerCase();
-      const error = type.includes('heic') || type.includes('heif') ? 'HEIC photos are not supported yet. Export this photo as JPEG or PNG.' :
-        type === 'application/pdf' ? 'PDF bills are not supported yet. Export a page as JPEG or PNG.' :
-        'Choose a JPEG or PNG bill photo.';
-      this.setState({error}); return;
+    const declaredType = file.type.toLowerCase();
+    const extension = file.name.toLowerCase().split('.').pop();
+    if (declaredType.includes('heic') || declaredType.includes('heif') || ['heic','heif'].includes(extension)) {
+      this.setState({error:'HEIC photos are not supported yet. Export this photo as JPEG or PNG.'}); return;
     }
-    const url = URL.createObjectURL(file);
+    if (declaredType === 'application/pdf' || extension === 'pdf') {
+      this.setState({error:'PDF bills are not supported yet. Export a page as JPEG or PNG.'}); return;
+    }
+    let url;
     try {
+      // Check the bytes before handing a document to the browser image decoder.
+      const header = new Uint8Array(await file.slice(0,8).arrayBuffer());
+      if (version !== this.version) return;
+      const jpeg = header[0] === 255 && header[1] === 216 && header[2] === 255;
+      const png = [137,80,78,71,13,10,26,10].every((byte,index)=>header[index] === byte);
+      if (!jpeg && !png) {
+        this.setState({error:'This file is not a valid JPEG or PNG bill photo.'}); return;
+      }
+      const detectedType = jpeg ? 'image/jpeg' : 'image/png';
+      if (declaredType && declaredType !== 'application/octet-stream' && declaredType !== detectedType) {
+        this.setState({error:'This photo does not match its declared file type. Export it again as JPEG or PNG.'}); return;
+      }
+      url = URL.createObjectURL(file.slice(0,file.size,detectedType));
       const image = new Image(); image.src = url; await image.decode();
       if (version !== this.version) return;
       if (image.width * image.height > 40000000) throw new Error('size');
@@ -54,7 +71,7 @@ class BillCapture extends React.Component {
       context.drawImage(image,0,0,canvas.width,canvas.height);
       this.setState({ready:true});
     } catch { if (version === this.version) this.setState({error:'This photo could not be opened. Choose a smaller JPEG or PNG.'}); }
-    finally { URL.revokeObjectURL(url); }
+    finally { if (url) URL.revokeObjectURL(url); }
   }
   invalidateImage() {
     this.reviewVersion++;

@@ -209,3 +209,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Offer a mobile camera file input through the same redaction and exact-preview flow, allow selecting the same file again, and explain unsupported PDF/HEIC selections. PDF/HEIC processing and handwritten-prescription detection remain open above.
 - [x] Suggest a single explicitly labeled printed bill total, require its photo confirmation, and compare it with the sum of confirmed item amounts using decimal arithmetic. State that taxes, discounts and other charges may explain a difference.
 - [x] Ask Groq to transcribe a visibly printed total row without calculating one, so the review suggestion can use the original bill text.
+
+### Photo file validation
+- [x] Accept genuine JPEG/PNG from file providers that leave the MIME type blank or generic, reject type/content mismatches, and clear the previous photo and consent on replacement. Browser regression covers both valid generic MIME and invalid replacements. PDF and HEIC still require a separate capture workflow.
