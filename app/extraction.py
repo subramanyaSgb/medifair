@@ -4,6 +4,7 @@ import base64
 import binascii
 import json
 import os
+from threading import BoundedSemaphore
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -16,6 +17,8 @@ from starlette.concurrency import run_in_threadpool
 router = APIRouter()
 MAX_IMAGE_BYTES = 1_000_000
 MAX_REQUEST_BYTES = 1_400_000
+# Per process only: this does not impose a quota across Vercel instances.
+ocr_slots = BoundedSemaphore(4)
 
 
 def uploads_disabled():
@@ -63,7 +66,7 @@ def call_provider(image, key):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "MediFair/0.2.15 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.19 (https://medifair.vercel.app)",
         },
         method="POST",
     )
@@ -90,7 +93,7 @@ def call_ocr_space(image, key):
         headers={
             "apikey": key,
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "MediFair/0.2.15 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.19 (https://medifair.vercel.app)",
         },
         method="POST",
     )
@@ -150,6 +153,17 @@ async def extract(request: APIRequest):
             raise ValueError("Invalid signature")
     except (ValueError, KeyError, TypeError, AttributeError, binascii.Error):
         return failure("invalid_image", "Confirm consent and choose a JPEG or PNG under 1 MB.", 422)
+    if not ocr_slots.acquire(blocking=False):
+        response = failure("reader_busy", "Bill reading is busy. Retry in a few seconds.", 503)
+        response.headers["Retry-After"] = "3"
+        return response
+    try:
+        return await read_bill_image(image, groq_key, backup_key)
+    finally:
+        ocr_slots.release()
+
+
+async def read_bill_image(image, groq_key, backup_key):
     groq_failure = None
     if groq_key:
         try:

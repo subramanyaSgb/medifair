@@ -218,3 +218,6 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 
 ### Keyboard and dialog navigation
 - [x] Focus the new heading when navigating between screens. The clear-bill dialog defaults to Cancel, keeps keyboard focus inside, supports Escape, and restores focus after dismissal. Checks cover narrow and desktop browser viewports; full WCAG and physical-device verification are still open.
+
+### OCR request concurrency
+- [x] Limit provider reads to four concurrent requests per process, including the fallback path. A full instance sends a retryable response rather than queueing more provider calls. Global quotas and bot challenges are separate operational controls and remain open.
