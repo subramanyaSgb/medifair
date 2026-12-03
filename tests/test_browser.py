@@ -104,6 +104,32 @@ def test_upload_requires_image_and_never_substitutes_sample(base_url):
         browser.close()
 
 
+def test_mobile_camera_entry_uses_same_private_preview(base_url):
+    import base64
+
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url + "/?screen=capture")
+        camera = page.get_by_label("Take bill photo")
+        expect(camera).to_have_attribute("capture", "environment")
+        camera.set_input_files({"name": "synthetic.png", "mimeType": "image/png", "buffer": image})
+        expect(page.get_by_role("button", name="Preview exact image")).to_be_enabled()
+        assert camera.input_value() == ""
+        page.get_by_role("button", name="Preview exact image").click()
+        expect(page.get_by_alt_text("Exact image to be sent for reading")).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth") == 360
+        camera.set_input_files({"name": "bill.pdf", "mimeType": "application/pdf", "buffer": b"%PDF-1.4"})
+        expect(page.get_by_role("status")).to_contain_text("PDF bills are not supported yet")
+        expect(page.get_by_role("button", name="Preview exact image")).to_be_disabled()
+        camera.set_input_files({"name": "bill.heic", "mimeType": "image/heic", "buffer": b"heic"})
+        expect(page.get_by_role("status")).to_contain_text("HEIC photos are not supported yet")
+        browser.close()
+
+
 @pytest.mark.parametrize("width", [360, 1440])
 def test_redacted_upload_and_text_review(base_url, width):
     import base64
@@ -158,7 +184,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.11")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.12")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         assert bytes(preview_bytes) == base64.b64decode(sent[0]["image"].split(",", 1)[1])

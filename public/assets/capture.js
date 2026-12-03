@@ -25,6 +25,7 @@ class BillCapture extends React.Component {
   clearItemPhotos() { for (const item of this.state.items || []) this.releasePhotoUrl(item.photoCrop); }
   async choose(event) {
     const file = event.target.files[0];
+    event.target.value = '';
     const version = ++this.version;
     this.reviewVersion++;
     this.requestToken++;
@@ -32,8 +33,13 @@ class BillCapture extends React.Component {
     this.clearPhotoUrls();
     this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
-    if (!['image/jpeg','image/png'].includes(file.type) || file.size > 8000000) {
-      this.setState({error:'Choose a JPEG or PNG photo under 8 MB.'}); return;
+    if (file.size > 8000000) { this.setState({error:'Choose a photo under 8 MB.'}); return; }
+    if (!['image/jpeg','image/png'].includes(file.type)) {
+      const type = file.type.toLowerCase();
+      const error = type.includes('heic') || type.includes('heif') ? 'HEIC photos are not supported yet. Export this photo as JPEG or PNG.' :
+        type === 'application/pdf' ? 'PDF bills are not supported yet. Export a page as JPEG or PNG.' :
+        'Choose a JPEG or PNG bill photo.';
+      this.setState({error}); return;
     }
     const url = URL.createObjectURL(file);
     try {
@@ -265,7 +271,9 @@ class BillCapture extends React.Component {
       h('div',{className:'capture-layout'},
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
           h('p',null,'Choose a clear bill photo. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
-          h('label',null,'Choose bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',disabled:s.busy,onChange:e=>this.choose(e)})),
+          h('div',{className:'capture-inputs'},
+            h('label',null,'Choose bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',disabled:s.busy,onChange:e=>this.choose(e)})),
+            h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e)}))),
           s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
           s.cropMode && h('p',{role:'status'},'Drag across the photo to select the area to keep.'),
           h('div',{className:'capture-canvas-wrap',hidden:!s.ready},
