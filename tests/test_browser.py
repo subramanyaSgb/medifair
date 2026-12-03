@@ -146,7 +146,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.6")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.7")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()
