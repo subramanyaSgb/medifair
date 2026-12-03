@@ -36,6 +36,10 @@ async def privacy_headers(request: Request, call_next):
         "default-src 'self'; img-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; "
         "frame-ancestors 'none'; base-uri 'none'"
     )
+    if request.url.path == "/assets/pdfjs-6.5.438/pdf.worker.min.mjs":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'none'; script-src 'self'; connect-src 'none'"
+        )
     if request.url.path.startswith("/api/") or request.url.path == "/healthz":
         response.headers["Cache-Control"] = "no-store"
     return response

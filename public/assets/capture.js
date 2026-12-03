@@ -75,7 +75,7 @@ class BillCapture extends React.Component {
     this.reviewVersion = 0;
     this.nextItem = 1;
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.clearPhotoUrls(); }
+  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.clearPhotoUrls(); }
   photoUrl(dataUrl) {
     const encoded = dataUrl.split(',')[1];
     const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
@@ -86,27 +86,57 @@ class BillCapture extends React.Component {
   releasePhotoUrl(url) { if (url) { URL.revokeObjectURL(url); this.photoUrls.delete(url); } }
   clearPhotoUrls() { for (const url of this.photoUrls) URL.revokeObjectURL(url); this.photoUrls.clear(); }
   clearItemPhotos() { for (const item of this.state.items || []) this.releasePhotoUrl(item.photoCrop); }
-  async choose(event) {
+  async choose(event, allowPdf = true) {
     const file = event.target.files[0];
     event.target.value = '';
     const version = ++this.version;
     this.reviewVersion++;
     this.requestToken++;
     this.request?.abort(); this.request = null;
+    this.pdfRender?.abort(); this.pdfRender = null;
     this.clearPhotoUrls();
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
     this.setState({ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
-    if (file.size > 8000000) { this.setState({error:'Choose a photo under 8 MB.'}); return; }
+    if (file.size > 8000000) { this.setState({error:'Choose a file under 8 MB.'}); return; }
     const declaredType = file.type.toLowerCase();
     const extension = file.name.toLowerCase().split('.').pop();
     if (declaredType.includes('heic') || declaredType.includes('heif') || ['heic','heif'].includes(extension)) {
       this.setState({error:'HEIC photos are not supported yet. Export this photo as JPEG or PNG.'}); return;
     }
-    if (declaredType === 'application/pdf' || extension === 'pdf') {
-      this.setState({error:'PDF bills are not supported yet. Export a page as JPEG or PNG.'}); return;
+    const pdfSelected = declaredType === 'application/pdf' || extension === 'pdf';
+    if (pdfSelected && !allowPdf) {
+      this.setState({error:'PDF bills are not supported yet in the camera picker. Use Choose bill photo or PDF.'}); return;
+    }
+    if (pdfSelected) {
+      const render = new AbortController();
+      this.pdfRender = render;
+      this.setState({error:'Opening PDF on this device…'});
+      try {
+        const signature = await file.slice(0,5).text();
+        if (signature !== '%PDF-') throw new Error('format');
+        if (version !== this.version) return;
+        const {PdfIntakeError,renderSinglePagePdf} = await import('/assets/pdf-intake.mjs');
+        if (version !== this.version) return;
+        let page;
+        try { page = await renderSinglePagePdf(file,render.signal); }
+        catch(error) {
+          if (!(error instanceof PdfIntakeError)) throw error;
+          if (version === this.version) this.setState({error:error.message});
+          return;
+        }
+        if (version !== this.version) return;
+        const canvas = this.canvas.current;
+        canvas.width = page.width; canvas.height = page.height;
+        canvas.getContext('2d').drawImage(page,0,0);
+        page.width = 0; page.height = 0;
+        this.setState({ready:true,error:''});
+      } catch {
+        if (version === this.version) this.setState({error:'This PDF could not be opened. Export the page as JPEG or PNG and try again.'});
+      } finally { if (this.pdfRender === render) this.pdfRender = null; }
+      return;
     }
     let url;
     try {
@@ -411,16 +441,16 @@ class BillCapture extends React.Component {
       h('header',null,h('button',{onClick:this.props.onBack},'Back'),h('div',{className:'capture-brand'},h('strong',null,'MediFair'),h(ReleaseVersion))),
       h('div',{className:'capture-layout'},
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
-          h('p',null,'Choose a clear bill photo. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
+          h('p',null,'Choose a clear bill photo or a single-page PDF. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
           h('div',{className:'capture-inputs'},
-            h('label',null,'Choose bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',disabled:s.busy,onChange:e=>this.choose(e)})),
-            h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e)}))),
+            h('label',null,'Choose bill photo or PDF',h('input',{type:'file',accept:'image/jpeg,image/png,application/pdf,.pdf',disabled:s.busy,onChange:e=>this.choose(e)})),
+            h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e,false)}))),
           s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
           s.cropMode && h('p',{role:'status'},'Drag across the photo to select the area to keep.'),
           h('div',{className:'capture-canvas-wrap',hidden:!s.ready},
             h('canvas',{ref:this.canvas,'aria-label':s.cropMode?'Bill preview. Drag to crop.':'Bill preview. Drag to black out personal details.',onPointerDown:e=>{if(!s.busy){this.start=this.point(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerMove:e=>{if(s.cropMode&&this.start){const end=this.point(e), c=this.canvas.current, left=Math.min(this.start[0],end[0]), top=Math.min(this.start[1],end[1]);this.setState({cropRect:{left:(left/c.width*100)+'%',top:(top/c.height*100)+'%',width:(Math.abs(end[0]-this.start[0])/c.width*100)+'%',height:(Math.abs(end[1]-this.start[1])/c.height*100)+'%'}});}},onPointerUp:e=>this.redact(e),onPointerCancel:()=>{this.start=null;this.setState({cropRect:null});}}),
             s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
-          s.ready && h('p',null,'To undo redactions, choose the original photo again. You can also redact it with your device’s photo editor before selecting it.')),
+          s.ready && h('p',null,'To undo redactions, choose the original file again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),
           h('p',null,'First inspect the exact JPEG that will leave your device. It contains the redactions you drew; the original file is not uploaded. Groq reads it first and OCR.space may receive it if Groq cannot. Groq may retain inputs and outputs for up to 30 days; OCR.space says it deletes uploaded documents after processing.'),
           h('button',{type:'button',disabled:!s.ready||s.busy,onClick:()=>this.preview()},'Preview exact image'),
