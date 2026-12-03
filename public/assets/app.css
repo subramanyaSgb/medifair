@@ -43,3 +43,7 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .quick-actions{display:flex;justify-content:space-around;gap:12px;width:100%}.nav-icon{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;flex-shrink:0;border:1px solid #dce0da;border-radius:14px;background:#f4f5f1;color:#0e5e50;cursor:pointer}.nav-icon:hover{background:#e3f0ec}.install-dialog{border:1px solid #c9cfc8;border-radius:20px;padding:24px;box-sizing:border-box;width:min(440px,calc(100% - 32px));color:#15201c;background:#fff;font:15px/1.6 'IBM Plex Sans',sans-serif}.install-dialog::backdrop{background:#15201c66}.install-dialog h2{margin-top:0;font-size:22px}.install-dialog button{padding:12px 20px;border:0;border-radius:12px;background:#0e5e50;color:white;font:inherit;cursor:pointer}
 
 .official-locator-card{background:#fff;border:1px solid #c9cfc8;border-radius:14px;padding:18px}.official-locator-card h3{margin:0 0 8px;font-size:18px}.official-locator-card p{color:#56625d;line-height:1.55}.official-locator-card a{display:inline-block;background:#0e5e50;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none;font-weight:600}
+
+.capture-tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.bill-capture canvas{cursor:crosshair}
+
+.capture-canvas-wrap{position:relative}.capture-canvas-wrap canvas{display:block;box-sizing:border-box}.crop-outline{position:absolute;box-sizing:border-box;border:2px dashed #fff;outline:2px solid #0e5e50;pointer-events:none}

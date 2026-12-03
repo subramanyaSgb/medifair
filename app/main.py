@@ -74,7 +74,7 @@ def health():
         "version": tomllib.loads((ROOT.parent / "pyproject.toml").read_text())["project"]["version"],
         "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA", ""),
         "mode": "ocr_and_sample_demo",
-        "uploads_enabled": bool(os.environ.get("OCR_SPACE_API_KEY")),
+        "uploads_enabled": bool(os.environ.get("GROQ_API_KEY")),
         "price_references_verified": False,
     }
 

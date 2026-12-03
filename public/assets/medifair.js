@@ -400,7 +400,7 @@ class Component extends React.Component {
     var link = ['Official link', '#0B5246', '#14806C'];
     v.sources = [
       { name: 'Sample bills and reference prices', from: 'Fictional MediFair fixtures', snap: 'Not for real bill findings', st: demo },
-      { name: 'Uploaded bill text', from: 'OCR.space', snap: 'Sent only after redaction and consent', st: link },
+      { name: 'Uploaded bill text', from: 'Groq', snap: 'Sent only after redaction and consent', st: link },
       { name: 'Kendra listings', from: 'PMBI locator opens separately', snap: 'Store records are not imported', st: link },
       { name: 'Jan Aushadhi product prices', from: 'PMBI', snap: 'No verified snapshot in MediFair', st: pending },
       { name: 'Ceiling prices and device caps', from: 'NPPA', snap: 'No verified snapshot in MediFair', st: pending },

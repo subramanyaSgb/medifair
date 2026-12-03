@@ -146,7 +146,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.4")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.5")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()
@@ -231,4 +231,42 @@ def test_phone_back_returns_to_previous_app_screen(base_url):
         page.get_by_role("button", name=re.compile("Hospital bill")).click()
         page.go_back()
         expect(page.get_by_role("button", name=re.compile("Hospital bill"))).to_be_visible()
+        browser.close()
+
+def test_capture_rotation_and_crop_reset_consent(base_url):
+    import base64
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        page.goto(base_url + "/?screen=capture")
+        image = base64.b64decode(page.evaluate("""() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 120; canvas.height = 80;
+            const context = canvas.getContext('2d');
+            context.fillStyle = 'white'; context.fillRect(0, 0, 120, 80);
+            return canvas.toDataURL('image/png').split(',')[1];
+        }"""))
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
+        )
+        consent = page.get_by_role("checkbox")
+        expect(consent).to_be_enabled()
+        consent.check()
+        page.get_by_role("button", name="Rotate right").click()
+        expect(consent).not_to_be_checked()
+        page.get_by_role("button", name="Crop photo").click()
+        expect(page.get_by_text("Drag across the photo to select the area to keep.")).to_be_visible()
+        expect(page.get_by_role("button", name="Cancel crop")).to_be_visible()
+        page.get_by_role("button", name="Cancel crop").click()
+        page.get_by_role("button", name="Crop photo").click()
+        canvas = page.locator(".capture-canvas-wrap canvas")
+        bounds = canvas.bounding_box()
+        page.mouse.move(bounds["x"] + 10, bounds["y"] + 10)
+        page.mouse.down()
+        page.mouse.move(bounds["x"] + 120, bounds["y"] + 120)
+        page.mouse.up()
+        expect(consent).not_to_be_checked()
+        assert canvas.evaluate("canvas => canvas.width") < 80
+        assert canvas.evaluate("canvas => canvas.height") < 120
         browser.close()
