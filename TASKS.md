@@ -19,9 +19,9 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 
 - [ ] Real camera and file selection for JPEG, PNG, supported HEIC and PDFs.
 - [ ] Enforce five-page and eight-MB-per-file limits with content verification.
-- [ ] Show the actual processing and retention notice before any upload, with an unticked consent checkbox.
+- [x] Show Groq and OCR.space processing and retention notices before upload, with an unticked consent checkbox after the exact-image preview.
 - [x] Crop, rotate, resize to at most 1600 pixels and redact single JPEG/PNG images in the browser.
-- [ ] Burn redactions into pixels, strip metadata and preview the exact outgoing image.
+- [x] Burn redactions into pixels, strip metadata through canvas JPEG re-encoding, and require an exact outgoing-image preview before consent and upload.
 - [ ] Support PDF page previews and per-page redaction.
 - [ ] Upload progress, cancellation and recoverable network failures.
 - [ ] Reject unsupported documents and handwritten prescriptions clearly.

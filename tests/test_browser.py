@@ -98,6 +98,7 @@ def test_upload_requires_image_and_never_substitutes_sample(base_url):
         page = browser.new_page(viewport={"width": 360, "height": 800})
         page.goto(base_url + "/?screen=capture")
         expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
+        expect(page.get_by_role("button", name="Preview exact image")).to_be_disabled()
         expect(page.get_by_label("Choose bill photo")).to_be_visible()
         assert page.evaluate("document.body.scrollWidth") == 360
         browser.close()
@@ -125,9 +126,20 @@ def test_redacted_upload_and_text_review(base_url, width):
             {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
         )
         consent = page.get_by_role("checkbox")
-        expect(consent).to_be_enabled()
+        expect(consent).to_be_disabled()
         expect(page.get_by_role("button", name="Read redacted bill")).to_be_disabled()
         assert not sent
+        page.evaluate("""() => {
+          const create = URL.createObjectURL.bind(URL);
+          URL.createObjectURL = blob => { window.previewBlob = blob; return create(blob); };
+        }""")
+        page.get_by_role("button", name="Preview exact image").click()
+        preview = page.get_by_alt_text("Exact image to be sent for reading")
+        expect(preview).to_be_visible()
+        preview_bytes = page.evaluate(
+            "async () => Array.from(new Uint8Array(await window.previewBlob.arrayBuffer()))"
+        )
+        expect(consent).to_be_enabled()
         consent.check()
         page.get_by_role("button", name="Read redacted bill").click()
         expect(page.get_by_label("Extracted bill text")).to_have_value("TEST ITEM 2 10.00 20.00")
@@ -146,9 +158,10 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.9")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.10")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
+        assert bytes(preview_bytes) == base64.b64decode(sent[0]["image"].split(",", 1)[1])
         page.get_by_role("button", name="Back", exact=True).click()
         page.goto(base_url + "/?screen=capture")
         expect(consent).not_to_be_checked()
@@ -185,6 +198,7 @@ def test_real_bill_review_keeps_exact_sent_photo_and_item_crop(base_url, width):
         page.get_by_label("Choose bill photo").set_input_files(
             {"name": "synthetic.png", "mimeType": "image/png", "buffer": base64.b64decode(encoded)}
         )
+        page.get_by_role("button", name="Preview exact image").click()
         page.get_by_role("checkbox").check()
         page.get_by_role("button", name="Read redacted bill").click()
         page.get_by_role("button", name="Prepare bill items").click()
@@ -239,6 +253,7 @@ def test_real_bill_review_requires_other_ocr_lines_to_be_checked(base_url):
         page.get_by_label("Choose bill photo").set_input_files(
             {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
         )
+        page.get_by_role("button", name="Preview exact image").click()
         page.get_by_role("checkbox").check()
         page.get_by_role("button", name="Read redacted bill").click()
         page.get_by_role("button", name="Prepare bill items").click()
@@ -347,10 +362,14 @@ def test_capture_rotation_and_crop_reset_consent(base_url):
             {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
         )
         consent = page.get_by_role("checkbox")
-        expect(consent).to_be_enabled()
+        expect(consent).to_be_disabled()
+        page.get_by_role("button", name="Preview exact image").click()
+        expect(page.get_by_alt_text("Exact image to be sent for reading")).to_be_visible()
         consent.check()
         page.get_by_role("button", name="Rotate right").click()
         expect(consent).not_to_be_checked()
+        expect(consent).to_be_disabled()
+        expect(page.get_by_alt_text("Exact image to be sent for reading")).to_have_count(0)
         page.get_by_role("button", name="Crop photo").click()
         expect(page.get_by_text("Drag across the photo to select the area to keep.")).to_be_visible()
         expect(page.get_by_role("button", name="Cancel crop")).to_be_visible()
@@ -365,4 +384,7 @@ def test_capture_rotation_and_crop_reset_consent(base_url):
         expect(consent).not_to_be_checked()
         assert canvas.evaluate("canvas => canvas.width") < 80
         assert canvas.evaluate("canvas => canvas.height") < 120
+        page.get_by_role("button", name="Preview exact image").click()
+        expect(page.get_by_alt_text("Exact image to be sent for reading")).to_be_visible()
+        expect(consent).to_be_enabled()
         browser.close()
