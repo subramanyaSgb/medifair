@@ -151,6 +151,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Confirm OCR.space email and configure its production API key (earlier release).
 - [x] Verify a real provider request with a synthetic receipt and deploy the OCR slice.
 - [ ] Add upload abuse controls.
+- [x] Add a deployment upload kill switch that rejects OCR requests before reading images or calling providers and exposes its state in health reporting. Global quotas and bot verification remain open.
 - [ ] Crop/rotate, structured item extraction, per-line confirmation, and verified reference matching for uploads.
 
 

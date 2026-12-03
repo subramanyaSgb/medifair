@@ -18,6 +18,10 @@ MAX_IMAGE_BYTES = 1_000_000
 MAX_REQUEST_BYTES = 1_400_000
 
 
+def uploads_disabled():
+    return os.environ.get("MEDIFAIR_UPLOADS_DISABLED", "").strip().lower() in {"1", "true", "yes"}
+
+
 def failure(code, message, status):
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
 
@@ -57,7 +61,7 @@ def call_provider(image, key):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "User-Agent": "MediFair/0.2.13 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.14 (https://medifair.vercel.app)",
         },
         method="POST",
     )
@@ -84,7 +88,7 @@ def call_ocr_space(image, key):
         headers={
             "apikey": key,
             "Content-Type": "application/x-www-form-urlencoded",
-            "User-Agent": "MediFair/0.2.13 (https://medifair.vercel.app)",
+            "User-Agent": "MediFair/0.2.14 (https://medifair.vercel.app)",
         },
         method="POST",
     )
@@ -115,6 +119,8 @@ def ocr_space_text(result):
 
 @router.post("/api/v1/extractions")
 async def extract(request: APIRequest):
+    if uploads_disabled():
+        return failure("uploads_disabled", "Bill reading is temporarily paused. Try again later.", 503)
     groq_key = os.environ.get("GROQ_API_KEY")
     backup_key = os.environ.get("OCR_SPACE_API_KEY")
     if not (groq_key or backup_key):

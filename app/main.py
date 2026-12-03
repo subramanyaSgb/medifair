@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.bill_review import router as bill_review_router
 from app.extraction import router as extraction_router
+from app.extraction import uploads_disabled
 from app.samples import DEMO_SOURCE, SAMPLES, ReviewBill, build_letter, evaluate
 
 ROOT = Path(__file__).resolve().parent
@@ -69,12 +70,16 @@ def home(request: Request):
 
 @app.get("/healthz")
 def health():
+    disabled = uploads_disabled()
     return {
         "status": "ok",
         "version": tomllib.loads((ROOT.parent / "pyproject.toml").read_text())["project"]["version"],
         "commit": os.environ.get("VERCEL_GIT_COMMIT_SHA", ""),
         "mode": "ocr_and_sample_demo",
-        "uploads_enabled": bool(os.environ.get("GROQ_API_KEY") or os.environ.get("OCR_SPACE_API_KEY")),
+        "uploads_enabled": not disabled and bool(
+            os.environ.get("GROQ_API_KEY") or os.environ.get("OCR_SPACE_API_KEY")
+        ),
+        "uploads_disabled": disabled,
         "ocr_backup_enabled": bool(os.environ.get("OCR_SPACE_API_KEY")),
         "price_references_verified": False,
     }
