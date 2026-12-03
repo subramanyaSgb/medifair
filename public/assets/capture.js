@@ -2,20 +2,33 @@
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, report:null, checking:false, cropMode:false,cropRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, cropMode:false,cropRect:null,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
+    this.reviewPhoto = React.createRef();
+    this.photoUrls = new Set();
     this.controller = null;
     this.version = 0;
     this.reviewVersion = 0;
     this.nextItem = 1;
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.controller?.abort(); }
+  componentWillUnmount() { this.reviewVersion++; this.version++; this.controller?.abort(); this.clearPhotoUrls(); }
+  photoUrl(dataUrl) {
+    const encoded = dataUrl.split(',')[1];
+    const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+    this.photoUrls.add(url);
+    return url;
+  }
+  releasePhotoUrl(url) { if (url) { URL.revokeObjectURL(url); this.photoUrls.delete(url); } }
+  clearPhotoUrls() { for (const url of this.photoUrls) URL.revokeObjectURL(url); this.photoUrls.clear(); }
+  clearItemPhotos() { for (const item of this.state.items || []) this.releasePhotoUrl(item.photoCrop); }
   async choose(event) {
     const file = event.target.files[0];
     const version = ++this.version;
     this.reviewVersion++;
     this.controller?.abort();
-    this.setState({ready:false, consent:false, text:'', error:'', items:null, report:null, checking:false, busy:false});
+    this.clearPhotoUrls();
+    this.setState({ready:false, consent:false, text:'', error:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, report:null, checking:false, busy:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (!['image/jpeg','image/png'].includes(file.type) || file.size > 8000000) {
       this.setState({error:'Choose a JPEG or PNG photo under 8 MB.'}); return;
@@ -37,7 +50,8 @@ class BillCapture extends React.Component {
   }
   invalidateImage() {
     this.reviewVersion++;
-    this.setState({consent:false,text:'',items:null,report:null,checking:false,error:''});
+    this.clearPhotoUrls();
+    this.setState({consent:false,text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,error:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -88,27 +102,59 @@ class BillCapture extends React.Component {
     if (image.length > 1333333) { this.setState({error:'This photo exceeds the free reader limit. Choose a smaller photo.'}); return; }
     this.controller = new AbortController();
     const timer = setTimeout(() => this.controller?.abort(),35000);
-    this.reviewVersion++; this.setState({busy:true,error:'',text:'',items:null,report:null,checking:false});
+    this.reviewVersion++; this.clearPhotoUrls(); this.setState({busy:true,error:'',text:'',items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     try {
       const response = await fetch('/api/v1/extractions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,consent:true}),signal:this.controller.signal});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error?.message || 'Could not read this bill.');
-      this.setState({text:result.text});
+      this.setState({text:result.text,reviewImage:this.photoUrl(image),photoReady:false,provider:result.provider || ''});
     } catch (error) { this.setState({error:error.name === 'AbortError' ? 'Reading stopped. Please retry.' : error.message}); }
     finally { clearTimeout(timer); this.setState({busy:false}); }
   }
   prepare() {
     this.reviewVersion++;
+    this.clearItemPhotos();
     const lines = this.state.text.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-    const items = [];
+    const items = [], otherLines = [];
     for (const raw of lines) {
-      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|discount|balance|round\s*off)\b/i.test(raw)) continue;
+      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|discount|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
-      if (match) items.push({id:this.nextItem++,raw,description:match[1],quantity:match[2],unit_price:match[3].replace(/,/g,''),amount:match[4].replace(/,/g,''),confirmed:false});
-      else if (/\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false});
+      if (match) items.push({id:this.nextItem++,raw,description:match[1],quantity:match[2],unit_price:match[3].replace(/,/g,''),amount:match[4].replace(/,/g,''),confirmed:false,photoCrop:''});
+      else if (/\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
+      else otherLines.push(raw);
     }
-    this.setState({items:items.slice(0,100),report:null,checking:false,error:items.length > 100 ? 'Only the first 100 candidate rows are shown. Split this bill before checking.' : ''});
+    const tooManyRows = items.length > 100 || otherLines.length > 200;
+    this.setState({items:items.slice(0,100),otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
+  }
+  photoPoint(event) {
+    const rect = this.reviewPhoto.current.getBoundingClientRect();
+    const clamp = value => Math.max(0,Math.min(1,value));
+    return [clamp((event.clientX-rect.left)/rect.width),clamp((event.clientY-rect.top)/rect.height)];
+  }
+  photoMove(event) {
+    if (!this.photoStart || this.state.selectingItem === null) return;
+    const end = this.photoPoint(event), start = this.photoStart;
+    this.setState({photoRect:{left:(Math.min(start[0],end[0])*100)+'%',top:(Math.min(start[1],end[1])*100)+'%',width:(Math.abs(start[0]-end[0])*100)+'%',height:(Math.abs(start[1]-end[1])*100)+'%'}});
+  }
+  photoEnd(event) {
+    if (!this.photoStart || this.state.selectingItem === null) return;
+    const start = this.photoStart, end = this.photoPoint(event), id = this.state.selectingItem;
+    this.photoStart = null;
+    const left = Math.min(start[0],end[0]), top = Math.min(start[1],end[1]);
+    const width = Math.abs(start[0]-end[0]), height = Math.abs(start[1]-end[1]);
+    const image = this.reviewPhoto.current;
+    if (!image.naturalWidth || !image.naturalHeight || width*image.naturalWidth < 10 || height*image.naturalHeight < 10) {
+      this.setState({photoRect:null,error:'Drag over a larger area of the edited photo.'}); return;
+    }
+    const crop = document.createElement('canvas');
+    crop.width = Math.max(1,Math.floor(width*image.naturalWidth));
+    crop.height = Math.max(1,Math.floor(height*image.naturalHeight));
+    crop.getContext('2d').drawImage(image,Math.floor(left*image.naturalWidth),Math.floor(top*image.naturalHeight),crop.width,crop.height,0,0,crop.width,crop.height);
+    const photoCrop = this.photoUrl(crop.toDataURL('image/jpeg',0.85));
+    this.releasePhotoUrl(this.state.items.find(item=>item.id===id)?.photoCrop);
+    this.reviewVersion++;
+    this.setState(s=>({items:s.items.map(item=>item.id===id?{...item,photoCrop,confirmed:false}:item),selectingItem:null,photoRect:null,report:null,checking:false,error:''}));
   }
   updateItem(id, key, value) {
     this.reviewVersion++;
@@ -120,7 +166,7 @@ class BillCapture extends React.Component {
   }
   async checkItems() {
     const items = this.state.items;
-    if (!items?.length || !items.every(item => item.confirmed && this.valid(item)) || this.state.checking) return;
+    if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || this.state.checking) return;
     const revision = ++this.reviewVersion;
     this.setState({checking:true,error:'',report:null});
     try {
@@ -135,15 +181,33 @@ class BillCapture extends React.Component {
     const h = React.createElement, s = this.state;
     if (!s.items) return null;
     return h('section',{className:'bill-items'},h('p',{className:'eyebrow'},'STEP 3 / CONFIRM ITEMS'),h('h2',null,'Check every item against your photo'),
-      h('p',null,'Suggested columns are description, quantity, unit price and amount. OCR can misread or omit rows. Check the order and units, remove non-item rows, and add any missing items. Do not include totals as items.'),
-      h('div',{className:'item-list'},s.items.map((item,index)=>h('fieldset',{key:item.id,className:'bill-item'},h('legend',null,`Item ${index+1}`),
-        item.raw && h('p',{className:'raw-line'},item.raw),
-        h('label',null,'Description',h('input',{value:item.description,maxLength:300,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
-        h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal',onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
-        h('label',null,h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
-        h('button',{onClick:()=>{this.reviewVersion++;this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false});}},`Remove item ${index+1}`)))),
-      h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false}],report:null,checking:false});}},'Add missing item'),
-        h('button',{disabled:s.checking||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item)),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')),
+      h('p',null,'These fields are suggestions from the OCR text, not verified bill entries. Compare every line with the edited photo, correct units and amounts, and confirm each item before checking.'),
+      s.tooManyRows && h('p',{role:'alert',className:'review-limit'},'This bill has too many OCR rows for one review. Split it into smaller photos before checking.'),
+      h('div',{className:'review-workspace'},
+        h('div',{className:'review-photo-panel'},h('h3',null,'Edited bill photo'),
+          h('p',null,'This is the exact image sent for reading. The reader does not locate rows, so select an area for any item you want to keep beside its fields.'),
+          s.selectingItem !== null && h('div',{className:'photo-selection-note',role:'status'},`Drag over the photo area for item ${s.items.findIndex(item=>item.id===s.selectingItem)+1}.`,h('button',{type:'button',onClick:()=>{this.photoStart=null;this.setState({selectingItem:null,photoRect:null});}},'Cancel selection')),
+          h('div',{className:'review-photo-frame'+(s.selectingItem!==null?' is-selecting':'')},
+            h('img',{ref:this.reviewPhoto,src:s.reviewImage,alt:'Edited bill sent for reading',draggable:false,onLoad:()=>this.setState({photoReady:true}),onPointerDown:e=>{if(s.selectingItem!==null){this.photoStart=this.photoPoint(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerMove:e=>this.photoMove(e),onPointerUp:e=>this.photoEnd(e),onPointerCancel:()=>{this.photoStart=null;this.setState({photoRect:null});}}),
+            s.photoRect && h('div',{className:'review-photo-outline',style:s.photoRect,'aria-hidden':true})),
+          s.provider && h('p',{className:'review-provider'},`Text reader: ${s.provider}. The photo stays in this screen's memory until you leave.`)),
+        h('div',{className:'review-lines'},
+          h('div',{className:'review-count'},h('strong',null,`${s.items.length} item${s.items.length===1?'':'s'} to review`),h('span',null,`${s.items.filter(item=>item.confirmed).length} confirmed`)),
+          h('div',{className:'item-list'},s.items.map((item,index)=>h('fieldset',{key:item.id,className:'bill-item'},h('legend',null,`Item ${index+1}`),
+            item.photoCrop ? h('img',{className:'item-photo-crop',src:item.photoCrop,alt:`Photo area for item ${index+1}`}) : h('p',{className:'item-photo-empty'},'Use the full photo or attach the matching area.'),
+            h('button',{type:'button',disabled:!s.photoReady,onClick:()=>{this.setState({selectingItem:item.id,photoRect:null,error:''});this.reviewPhoto.current?.scrollIntoView({block:'center'});}},`Select photo area for item ${index+1}`),
+            item.raw && h('p',{className:'raw-line'},`OCR line: ${item.raw}`),
+            h('label',null,'Description',h('input',{value:item.description,maxLength:300,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
+            h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal',onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
+            h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
+            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`)))),
+          s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
+            h('p',null,'These lines were not suggested as items. Check for missed medicines or charges; totals and headings can stay here.'),
+            s.otherLines.map((raw,index)=>h('div',{key:index,className:'other-line'},h('span',null,raw),h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],otherLines:s.otherLines.filter((_,i)=>i!==index),otherLinesReviewed:false,report:null,checking:false});}},`Add line ${index+1} as item`))),
+            h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.otherLinesReviewed,onChange:e=>{this.reviewVersion++;this.setState({otherLinesReviewed:e.target.checked,report:null,checking:false});}}),'I checked the other OCR lines for missed items')),
+          s.otherLines.length>0 && !s.otherLinesReviewed && h('p',{className:'review-reminder'},'Open the other OCR lines and mark them reviewed before checking.'),
+          h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],report:null,checking:false});}},'Add missing item'),
+            h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
       s.report && h('section',{className:'review-results'},h('h2',null,'Bill arithmetic'),h('p',null,`Source: ${s.report.source} \u00b7 Checked ${s.report.checked_on}`),
         h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
         h('p',null,'A difference is a question to check, not a confirmed overcharge. Discounts, taxes, rounding or pack units may explain it.'),
@@ -164,10 +228,11 @@ class BillCapture extends React.Component {
             s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
           s.ready && h('p',null,'To undo redactions, choose the original photo again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),
-          h('p',null,'Only the edited image is sent through MediFair to Groq for text reading. The original file is not uploaded. This screen keeps the image and text in memory until you leave or reload. Groq may retain inputs and outputs for up to 30 days for reliability and abuse review; processing may occur in the United States.'),
-          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.ready||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I have hidden personal details and agree to send this edited image to Groq.'),
+          h('p',null,'Only the edited image is sent. Groq reads it first; OCR.space may receive it if Groq cannot. The original file is not uploaded. This screen keeps the image and text in memory until you leave or reload. Groq may retain inputs and outputs for up to 30 days; OCR.space says it deletes uploaded documents after processing.'),
+          h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!s.ready||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I have hidden personal details and agree to send this edited image to Groq or OCR.space for text reading.'),
           h('button',{className:'capture-primary',disabled:!s.ready||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':'Read redacted bill'),
           h('p',{role:'status'},s.error),
-          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.setState({text:e.target.value,items:null,report:null,checking:false});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items'))),this.renderItems()));
+          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.clearItemPhotos();this.setState({text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
+      this.renderItems());
   }
 }

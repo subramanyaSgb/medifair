@@ -146,13 +146,109 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.8")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.9")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         page.get_by_role("button", name="Back", exact=True).click()
         page.goto(base_url + "/?screen=capture")
         expect(consent).not_to_be_checked()
         expect(page.get_by_label("Extracted bill text")).to_have_count(0)
+        browser.close()
+
+
+@pytest.mark.parametrize("width", [360, 1440])
+def test_real_bill_review_keeps_exact_sent_photo_and_item_crop(base_url, width):
+    import base64
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": width, "height": 900})
+        page.goto(base_url + "/?screen=capture")
+        encoded = page.evaluate("""() => {
+          const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 400;
+          const context = canvas.getContext('2d'); context.fillStyle = 'white';
+          context.fillRect(0, 0, 600, 400); context.fillStyle = 'black';
+          context.font = '28px sans-serif'; context.fillText('TEST ITEM 2 10.00 20.00', 30, 160);
+          return canvas.toDataURL('image/png').split(',')[1];
+        }""")
+        sent = []
+
+        def provider(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(json={
+                "text": "TEST ITEM 2 10.00 20.00\nMYSTERY TABLET",
+                "requires_review": True,
+                "provider": "Groq",
+            })
+
+        page.route("**/api/v1/extractions", provider)
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": base64.b64decode(encoded)}
+        )
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        photo = page.get_by_alt_text("Edited bill sent for reading")
+        expect(photo).to_be_visible()
+        assert sent[0]["image"].startswith("data:image/jpeg;base64,")
+        assert photo.get_attribute("src").startswith("blob:")
+        expect(photo).to_have_js_property("naturalWidth", 600)
+        item = page.get_by_role("group", name="Item 1", exact=True)
+        item.get_by_role("button", name="Select photo area for item 1").click()
+        box = photo.bounding_box()
+        page.mouse.move(box["x"] + box["width"] * 0.05, box["y"] + box["height"] * 0.25)
+        page.mouse.down()
+        page.mouse.move(box["x"] + box["width"] * 0.95, box["y"] + box["height"] * 0.55)
+        page.mouse.up()
+        crop = item.get_by_alt_text("Photo area for item 1")
+        expect(crop).to_be_visible()
+        assert crop.get_attribute("src").startswith("blob:")
+        item.get_by_label("I checked this item against the photo").check()
+        item.get_by_role("button", name="Select photo area for item 1").click()
+        box = photo.bounding_box()
+        page.mouse.move(box["x"] + box["width"] * 0.1, box["y"] + box["height"] * 0.3)
+        page.mouse.down()
+        page.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.5)
+        page.mouse.up()
+        expect(item.get_by_label("I checked this item against the photo")).not_to_be_checked()
+        item.get_by_label("I checked this item against the photo").check()
+        item.get_by_label("Description").fill("CORRECTED ITEM")
+        expect(item.get_by_label("I checked this item against the photo")).not_to_be_checked()
+        page.get_by_text("1 other OCR line to inspect").click()
+        page.get_by_role("button", name="Add line 1 as item").click()
+        added = page.get_by_role("group", name="Item 2", exact=True)
+        expect(added.get_by_label("Description")).to_have_value("MYSTERY TABLET")
+        expect(added.get_by_label("I checked this item against the photo")).to_be_disabled()
+        assert page.evaluate("document.body.scrollWidth") == width
+        browser.close()
+
+
+def test_real_bill_review_requires_other_ocr_lines_to_be_checked(base_url):
+    import base64
+
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 900})
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={
+            "text": "TEST ITEM 2 10.00 20.00\nTOTAL 20.00", "requires_review": True, "provider": "Groq"
+        }))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
+        )
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        item = page.get_by_role("group", name="Item 1", exact=True)
+        item.get_by_label("I checked this item against the photo").check()
+        check = page.get_by_role("button", name="Check confirmed items")
+        expect(check).to_be_disabled()
+        page.get_by_text("1 other OCR line to inspect").click()
+        page.get_by_label("I checked the other OCR lines for missed items").check()
+        expect(check).to_be_enabled()
         browser.close()
 
 

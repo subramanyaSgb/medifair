@@ -204,3 +204,4 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] OCR.space Engine 2 backup after Groq failure, with server-side keys, a shared consent gate, and provider-specific data notice.
 - [x] Verify production v0.2.8 with a synthetic image: Groq returned HTTP 200, text and review mode; `/healthz` confirmed the OCR.space backup key is configured on 3 December 2026.
 - [ ] Verify automatic OCR.space fallback against a synthetic image during a controlled Groq outage in production.
+- [x] Review the exact submitted JPEG beside editable item cards; let users attach an image area, promote unsuggested OCR lines, and reset confirmation after edits or a changed area. Require a check of remaining OCR lines before arithmetic. Image blobs remain in browser memory and are revoked when the bill is cleared.
