@@ -1,6 +1,7 @@
 import base64
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -32,6 +33,13 @@ def test_groq_prompt_transcribes_visible_total_without_calculating_one(monkeypat
     instruction = seen["messages"][0]["content"]
     assert "clearly labeled printed total" in instruction
     assert "Do not calculate a total" in instruction
+    assert "store" not in seen  # The Chat API does not support this parameter.
+    assert seen["max_completion_tokens"] == 2048
+    assert seen["messages"][1]["content"][1]["image_url"]["url"] == "data:image/jpeg;base64,AAA"
+    output = seen["response_format"]["json_schema"]
+    assert output["strict"] is True
+    assert set(output["schema"]["required"]) == {"document_type", "text"}
+    assert output["schema"]["additionalProperties"] is False
 
 
 def test_extraction_requires_configured_provider(monkeypatch):
@@ -76,7 +84,9 @@ def test_groq_reader_uses_server_key_and_returns_reviewable_text(monkeypatch):
     def fake_provider(image, key):
         seen["image"] = image
         seen["key"] = key
-        return {"choices": [{"message": {"content": '{"text":"TEST ITEM 2 10.00 20.00"}'}}]}
+        return {"choices": [{"finish_reason": "stop", "message": {
+            "content": '{"document_type":"bill","text":"TEST ITEM 2 10.00 20.00"}'
+        }}]}
 
     monkeypatch.setenv("GROQ_API_KEY", "test-secret")
     monkeypatch.setenv("OCR_SPACE_API_KEY", "backup-test-secret")
@@ -124,7 +134,9 @@ def test_empty_groq_result_uses_backup(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "groq-test-secret")
     monkeypatch.setenv("OCR_SPACE_API_KEY", "ocr-test-secret")
     monkeypatch.setattr(extraction, "call_provider", lambda image, key: {
-        "choices": [{"message": {"content": '{"text":""}'}}]
+        "choices": [{"finish_reason": "stop", "message": {
+            "content": '{"document_type":"unclear","text":""}'
+        }}]
     })
     monkeypatch.setattr(extraction, "call_ocr_space", lambda image, key: {
         "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": "BACKUP ITEM 1 5.00 5.00"}]
@@ -175,7 +187,9 @@ def test_groq_unsupported_document_never_returns_text_or_calls_backup(monkeypatc
     monkeypatch.setenv("GROQ_API_KEY", "test-only")
     monkeypatch.setenv("OCR_SPACE_API_KEY", "backup-test-key")
     monkeypatch.setattr(extraction, "call_provider", lambda *args: {
-        "choices": [{"message": {"content": '{"document_type":"unsupported","text":"PRIVATE RX MOCK"}'}}]
+        "choices": [{"finish_reason": "stop", "message": {
+            "content": '{"document_type":"unsupported","text":"PRIVATE RX MOCK"}'
+        }}]
     })
     monkeypatch.setattr(extraction, "call_ocr_space", lambda *args: (_ for _ in ()).throw(
         AssertionError("An explicit unsupported classification must not trigger a second provider")
@@ -208,3 +222,30 @@ def test_ocr_backup_conservative_prescription_header_rejection(monkeypatch):
         if status == 422:
             assert response.json()["error"]["code"] == "unsupported_document"
             assert "PRIVATE RX MOCK" not in response.text
+
+
+@pytest.mark.parametrize(
+    ("reason", "content"),
+    [
+        ("length", '{"document_type":"bill","text":"INCOMPLETE PRIVATE MOCK"}'),
+        ("stop", '{"text":"INCOMPLETE PRIVATE MOCK"}'),
+        ("stop", '{"document_type":"bill","text":"TEST ITEM","patient":"PRIVATE MOCK"}'),
+        ("stop", '{"document_type":"bill","text":1}'),
+        ("stop", '{"document_type":"bill","text":"duplicate","text":"PRIVATE MOCK"}'),
+        ("stop", '{"document_type":"unrecognized","text":"PRIVATE MOCK"}'),
+        ("stop", json.dumps({"document_type": "bill", "text": "x" * 30_001})),
+    ],
+)
+def test_malformed_or_truncated_groq_output_is_not_returned(reason, content, monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
+    monkeypatch.setattr(extraction, "call_provider", lambda *args: {
+        "choices": [{"finish_reason": reason, "message": {"content": content}}]
+    })
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "provider_unavailable"
+    assert "PRIVATE MOCK" not in response.text

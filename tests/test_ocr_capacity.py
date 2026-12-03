@@ -25,7 +25,9 @@ def test_ocr_limits_concurrent_reads_and_releases_a_slot(monkeypatch):
         calls.append(None)
         entered.set()
         release.wait(5)
-        return {"choices": [{"message": {"content": '{"text":"SAMPLE ITEM 1 2.00 2.00"}'}}]}
+        return {"choices": [{"finish_reason": "stop", "message": {
+            "content": '{"document_type":"bill","text":"SAMPLE ITEM 1 2.00 2.00"}'
+        }}]}
 
     def read():
         return TestClient(app).post("/api/v1/extractions", json={"image": PHOTO, "consent": True})
