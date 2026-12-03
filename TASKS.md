@@ -202,4 +202,5 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [ ] Multi-page PDF/HEIC processing and exact outgoing-image review.
 - [x] Groq vision evaluation with a synthetic receipt after deployment; the exposed key has been revoked and replaced in Vercel. On 3 December 2026, production v0.2.7 returned HTTP 200, transcribed the synthetic test item and required user review.
 - [x] OCR.space Engine 2 backup after Groq failure, with server-side keys, a shared consent gate, and provider-specific data notice.
-- [ ] Verify both primary and fallback paths with synthetic production images after deployment.
+- [x] Verify production v0.2.8 with a synthetic image: Groq returned HTTP 200, text and review mode; `/healthz` confirmed the OCR.space backup key is configured on 3 December 2026.
+- [ ] Verify automatic OCR.space fallback against a synthetic image during a controlled Groq outage in production.
