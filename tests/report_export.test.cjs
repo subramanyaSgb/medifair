@@ -49,3 +49,16 @@ test('clarification draft only raises unresolved arithmetic from a confirmed rep
   assert.match(format({...report,printed_total:null,lines:[{description:'Do not disclose',difference:'-1.00'}]}),
     /check the quantity, unit price and line amount for item 1/i);
 });
+
+test('arithmetic labels distinguish a match, a difference and no input without color', () => {
+  const capture = fs.readFileSync(path.join(__dirname, '../public/assets/capture.js'), 'utf8');
+  const status = value => vm.runInNewContext(capture + '\narithmeticStatus(value);', {
+    React: {Component: class {}}, value,
+  });
+  assert.match(status('0.00').label, /No arithmetic difference/);
+  assert.match(status('-0.00').label, /No arithmetic difference/);
+  assert.match(status('0.01').label, /Difference to review/);
+  assert.match(status('-1.00').label, /Difference to review/);
+  assert.match(status(null).label, /Not compared/);
+  assert.notEqual(status('0.00').icon, status('0.01').icon);
+});

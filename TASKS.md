@@ -100,7 +100,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 
 - [x] Sample findings, filters, expansion and editable clarification letter.
 - [ ] Production findings with rule, source link, notification, effective date, snapshot and caveats.
-- [ ] Severity communicated by text and icon alongside colour.
+- [x] Flag arithmetic matches and differences with text and icon, not color alone; missing printed totals are not compared.
+- [ ] Add verified severity semantics for future source-backed price findings.
 - [x] Draft a neutral billing clarification from server-validated arithmetic, omitting item names and never sending it.
 - [ ] Add source-backed request sections when verified reference rules are available.
 - [ ] Verify current complaint routes and supporting links.
