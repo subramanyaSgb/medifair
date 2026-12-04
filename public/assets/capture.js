@@ -9,6 +9,7 @@ const PRINTED_ADJUSTMENT_LABELS = {
 };
 
 const BILLING_UNIT_LABELS = Object.freeze({individual:"Individual unit", pack:"Pack", other:"Other printed unit"});
+const OCR_REQUIRES_RENEWED_CONSENT = new Set(['no_bill_details','unsupported_document']);
 // Keep signed and parenthesized amounts in the candidate count, but never suggest them.
 const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–—(\-]\s*)?(?:(?:₹|Rs\.?)\s*)?(?:[+−–—(\-]\s*)?[\d,]+(?:\.\d{1,2})?\s*\)?)$/i;
 // A narrow OCR lookalike, not a corrected total. Require one amount-like token and no item columns.
@@ -553,10 +554,12 @@ class BillCapture extends React.Component {
         return;
       }
       const request = this.request = new XMLHttpRequest();
-      const fail = (message,retryable=true) => {
+      const fail = (message,retryable=true,renewConsent=false) => {
         if (!active()) return;
         this.request = null;
-        this.setState({busy:false,readPhase:'',error:`Page ${index+1}: ${message}`,retryable});
+        const hint = renewConsent ? ' Check the previews and agree again before sending.' : '';
+        this.setState(state=>({busy:false,readPhase:'',error:`Page ${index+1}: ${message}${hint}`,retryable,
+          consent:state.consent&&!renewConsent}));
       };
       const label = `Page ${index+1} of ${previews.length}`;
       this.setState({readPhase:`${label}: sending image`});
@@ -573,7 +576,8 @@ class BillCapture extends React.Component {
         catch { fail('The reader returned an incomplete response. Try again.'); return; }
         if (request.status < 200 || request.status >= 300) {
           fail(result?.error?.message || 'Could not read this page.',
-            request.status >= 500 || request.status === 429 || request.status === 408);
+            request.status >= 500 || request.status === 429 || request.status === 408,
+            request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code));
           return;
         }
         if (typeof result?.text !== 'string' || !result.text.trim() || result.text.length > 30000) {
@@ -634,10 +638,11 @@ class BillCapture extends React.Component {
     const request = new XMLHttpRequest(), token = ++this.requestToken;
     this.request = request;
     const active = () => token === this.requestToken && this.request === request;
-    const fail = (message,retryable=true) => {
+    const fail = (message,retryable=true,renewConsent=false) => {
       if (!active()) return;
       this.request = null;
-      this.setState({busy:false,readPhase:'',error:message,retryable});
+      const hint = renewConsent ? ' Check the preview and agree again before sending.' : '';
+      this.setState(state=>({busy:false,readPhase:'',error:message+hint,retryable,consent:state.consent&&!renewConsent}));
     };
     this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos();
     this.setState({busy:true,sourceReturn:null,readPhase:'Sending image',error:'',retryable:false,text:'',pageLineStarts:null,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
@@ -651,7 +656,9 @@ class BillCapture extends React.Component {
       try { result = JSON.parse(request.responseText); }
       catch { fail('The reader returned an incomplete response. Try again.'); return; }
       if (request.status < 200 || request.status >= 300) {
-        fail(result?.error?.message || 'Could not read this bill. Try again.',request.status >= 500 || request.status === 429 || request.status === 408);
+        fail(result?.error?.message || 'Could not read this bill. Try again.',
+          request.status >= 500 || request.status === 429 || request.status === 408,
+          request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code));
         return;
       }
       if (!result || typeof result.text !== 'string' || !result.text.trim() || result.text.length > 30000) {

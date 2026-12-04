@@ -1,6 +1,7 @@
 import base64
 import os
 
+import pytest
 from playwright.sync_api import expect, sync_playwright
 from test_browser import base_url  # noqa: F401
 
@@ -413,4 +414,57 @@ def test_pdf_bill_adjustment_suggestions_link_to_same_total_page_and_abstain_on_
         expect(source).to_have_count(0)
         expect(page.get_by_role("button", name="Use OCR tax amount")).to_have_count(0)
         expect(tax).to_have_value("2.00")
+        browser.close()
+
+
+@pytest.mark.parametrize("multi_page", [False, True])
+def test_privacy_rejection_renews_consent_and_resumes_pdf(base_url, multi_page):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        attempts = []
+        reject_at = 2 if multi_page else 1
+
+        def reader(route):
+            attempts.append(route.request.post_data_json)
+            if len(attempts) == reject_at:
+                route.fulfill(status=422, json={"error": {
+                    "code": "no_bill_details", "message": "The reader did not find bill details.",
+                }})
+            else:
+                label = "EARLIER ITEM" if len(attempts) < reject_at else "LATER ITEM"
+                route.fulfill(json={"text": label + " 1 10.00 10.00"})
+
+        page.route("**/api/v1/extractions", reader)
+        page.goto(base_url + "/?screen=capture")
+        picker = page.get_by_label("Choose bill photo or PDF")
+        if multi_page:
+            picker.set_input_files(
+                {"name": "synthetic.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+            )
+        else:
+            pixels = base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+            picker.set_input_files({"name": "synthetic.png", "mimeType": "image/png", "buffer": pixels})
+        preview = page.get_by_role("button", name="Preview exact image")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        if multi_page:
+            page.get_by_role("button", name="Page 2", exact=True).click()
+            preview.click()
+        consent = page.get_by_role("checkbox")
+        read = page.get_by_role("button", name="Read redacted bill")
+        consent.check()
+        read.click()
+        expect(page.get_by_role("status").first).to_contain_text("The reader did not find bill details.")
+        expect(consent).not_to_be_checked()
+        expect(read).to_be_disabled()
+        assert len(attempts) == reject_at
+        consent.check()
+        read.click()
+        output = page.get_by_label("Extracted bill text")
+        first_page = "EARLIER ITEM 1 10.00 10.00\n\n" if multi_page else ""
+        expect(output).to_have_value(first_page + "LATER ITEM 1 10.00 10.00")
+        assert len(attempts) == reject_at + 1
         browser.close()
