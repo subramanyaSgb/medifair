@@ -11,6 +11,12 @@ function enteredMoney(value) {
   return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 100000000;
 }
 
+// OCR may introduce commas. Only strip them after validating whole-number grouping.
+function normalizedOcrMoney(raw) {
+  const grouping = /^(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3})(?:\.[0-9]{1,2})?$/;
+  return grouping.test(raw) ? raw.replace(/,/g,'') : null;
+}
+
 function itemFieldValid(key, value) {
   if (key === 'description') return value.trim().length > 0 && value.trim().length <= 300;
   if (key === 'quantity') return /^\d+(?:\.\d{1,3})?$/.test(value) && Number(value) > 0 && Number(value) <= 100000;
@@ -563,16 +569,18 @@ class BillCapture extends React.Component {
     const items = [], otherLines = [], totalCandidates = [];
     for (const {raw,sourcePage} of lines) {
       const totalMatch = raw.match(TOTAL_ROW);
-      if (totalMatch) totalCandidates.push({raw,sourcePage,value:totalMatch[1].replace(/,/g,'')});
+      if (totalMatch) totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(totalMatch[1]) || ''});
       if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
-      if (match) items.push({id:this.nextItem++,raw,sourcePage,description:match[1],quantity:match[2],unit_price:match[3].replace(/,/g,''),amount:match[4].replace(/,/g,''),confirmed:false,photoCrop:''});
-      else if (/\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,sourcePage,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
+      const unitPrice = match && normalizedOcrMoney(match[3]);
+      const amount = match && normalizedOcrMoney(match[4]);
+      if (unitPrice && amount) items.push({id:this.nextItem++,raw,sourcePage,description:match[1],quantity:match[2],unit_price:unitPrice,amount,confirmed:false,photoCrop:''});
+      else if (match || /\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,sourcePage,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
       else otherLines.push(raw);
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
-    const suggestion = totalCandidates.length===1 ? totalCandidates[0] : null;
+    const suggestion = totalCandidates.length===1 && totalCandidates[0].value ? totalCandidates[0] : null;
     const summaryHints = summaryDetailHints(lines,items,totalCandidates);
     const dateRows = lines.map(({raw})=>raw.match(DATE_ROW)).filter(Boolean);
     const explicitDate = dateRows.length === 1 && /^(?:bill|invoice)\s+date\b/i.test(dateRows[0][0]) ?
