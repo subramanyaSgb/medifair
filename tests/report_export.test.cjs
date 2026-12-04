@@ -62,3 +62,21 @@ test('arithmetic labels distinguish a match, a difference and no input without c
   assert.match(status(null).label, /Not compared/);
   assert.notEqual(status('0.00').icon, status('0.01').icon);
 });
+
+test('a labelled summary can prompt comparing the same total on one detail page', () => {
+  const capture = fs.readFileSync(path.join(__dirname, '../public/assets/capture.js'), 'utf8');
+  const check = (rows, items, totals) => vm.runInNewContext(capture +
+    '\nJSON.stringify(summaryDetailHints(rows,items,totals));', {React:{Component:class{}},rows,items,totals});
+  const row = (raw,sourcePage) => ({raw,sourcePage});
+  const rows = [row('HOSPITAL BILL',1),row('CHARGE SUMMARY:',1),row('TOTAL 20.00',1),
+    row('FICTIONAL SERVICE 2 10.00 20.00',2),row('NET PAYABLE 20',2)];
+  const items = [{sourcePage:2,description:'FICTIONAL SERVICE',quantity:'2',unit_price:'10.00',amount:'20.00'}];
+  const totals = [{sourcePage:1,value:'20.00'},{sourcePage:2,value:'20'}];
+  assert.deepEqual(JSON.parse(check(rows,items,totals)), [{summary:1,detail:2}]);
+  assert.equal(check(rows,[...items,{sourcePage:1}],totals), '[]');
+  assert.equal(check(rows,[{sourcePage:2,description:'unknown OCR line'}],totals), '[]');
+  assert.equal(check(rows,items,[...totals,{sourcePage:2,value:'20.00'}]), '[]');
+  assert.equal(check(rows.map(r=>({...r,sourcePage:null})),items,totals), '[]');
+  assert.equal(check(rows.filter(r=>!r.raw.includes('SUMMARY')),items,totals), '[]');
+  assert.equal(check(rows,items,[totals[0],{sourcePage:2,value:'20.01'}]), '[]');
+});

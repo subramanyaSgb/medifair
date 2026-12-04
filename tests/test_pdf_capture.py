@@ -195,3 +195,32 @@ def test_multi_page_pdf_requires_each_exact_preview_and_retries_only_failed_page
         expect(page.get_by_text("Read from page", exact=False)).to_have_count(0)
         expect(page.get_by_role("button", name="View source page 2")).to_have_count(0)
         browser.close()
+
+
+def test_labelled_summary_compares_pages_without_inventing_a_duplicate(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 390, "height": 880})
+        results = iter(("CHARGE SUMMARY\nTOTAL 20.00", "FICTIONAL SERVICE 2 10.00 20.00\nNET PAYABLE 20"))
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={"text": next(results)}))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "summary-and-detail.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+        )
+        preview = page.get_by_role("button", name="Preview exact image")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        page.get_by_role("button", name="Page 2", exact=True).click()
+        preview.click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        hint = page.get_by_text("Page 1 is labelled as a summary", exact=False)
+        expect(hint).to_contain_text("same total as itemised page 2")
+        expect(hint).to_contain_text("No charges were removed.")
+        expect(page.get_by_label("Printed bill total")).to_have_value("")
+        expect(page.get_by_role("group", name="Item 1", exact=True)).to_be_visible()
+        page.get_by_label("Extracted bill text").fill("CHARGE SUMMARY\nTOTAL 20.00\nITEM 2 10.00 20.00")
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(hint).to_have_count(0)
+        browser.close()
