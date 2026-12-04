@@ -40,3 +40,16 @@ It does not guarantee removal of unlabeled, embedded, multiline, or multilingual
 details, and it works **after** the consented provider receives the edited image. Users must
 still redact every private field on-device and inspect the exact outgoing preview. The
 filter does not alter a charge line merely because its description contains “doctor.”
+
+
+## Labeled text suppression
+
+After the selected provider reads the edited image, MediFair discards OCR
+rows that start with a recognised identity label. If an explicit identity
+label follows a tab, pipe, or semicolon on the same row, it retains the
+earlier text but drops the entire suffix, including possible continuations.
+The comparisons cover selected English, Kannada, Hindi and Telugu labels;
+ordinary text with those separators is unchanged. This is a second safeguard
+for the returned text, not a guarantee of de-identification. It does not
+identify unlabeled or badly read personal text, change provider retention,
+or replace local image redaction and the exact preview before sending.
