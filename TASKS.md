@@ -49,7 +49,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.
 - [x] Reject unconfirmed lines at the production bill-review API boundary.
 - [x] Show possible repeated rows without silently removing legitimate charges; resume incomplete multi-page OCR without duplicate upload of completed pages.
-- [x] Keep source page numbers for item suggestions from unedited multi-page transcription, including after OCR retry.
+- [x] Keep source page numbers for suggested and manually promoted OCR lines from unedited multi-page transcription, including after OCR retry.
 - [x] Flag a matching total between an explicitly labelled summary and one itemised page; never choose the amount or remove a charge.
 - [ ] Evaluate other summary/detail overlaps with reliable evidence.
 

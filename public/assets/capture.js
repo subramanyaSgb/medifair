@@ -610,14 +610,14 @@ class BillCapture extends React.Component {
         const printed = totalMatch[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim();
         totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(printed) || ''});
       }
-      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
+      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push({raw,sourcePage}); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
       const unitPrice = match && normalizedOcrMoney(match[3]);
       const amount = match && normalizedOcrMoney(match[4]);
       if (unitPrice && amount) items.push({id:this.nextItem++,raw,sourcePage,description:match[1],quantity:match[2],unit_price:unitPrice,amount,confirmed:false,photoCrop:''});
       else if (match || /\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,sourcePage,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
-      else otherLines.push(raw);
+      else otherLines.push({raw,sourcePage});
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
     const suggestion = totalCandidates.length===1 && totalCandidates[0].value ? totalCandidates[0] : null;
@@ -939,7 +939,14 @@ class BillCapture extends React.Component {
             h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);if(s.lineRetry?.itemId===item.id)this.closeLineRetry();this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
           s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
             h('p',null,'These lines were not suggested as items. Check for missed medicines or charges; totals and headings can stay here.'),
-            s.otherLines.map((raw,index)=>h('div',{key:index,className:'other-line'},h('span',null,raw),h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],otherLines:s.otherLines.filter((_,i)=>i!==index),otherLinesReviewed:false,report:null,checking:false});}},`Add line ${index+1} as item`))),
+            s.otherLines.map(({raw,sourcePage},index)=>h('div',{key:index,className:'other-line'},
+              h('div',null,h('span',null,raw),sourcePage&&h('p',{className:'raw-line'},`Read from page ${sourcePage}`)),
+              h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>{
+                this.reviewVersion++;
+                this.setState({items:[...s.items,{id:this.nextItem++,raw,sourcePage,description:raw,
+                  quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],
+                  otherLines:s.otherLines.filter((_,i)=>i!==index),otherLinesReviewed:false,report:null,checking:false});
+              }},`Add line ${index+1} as item`))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.otherLinesReviewed,onChange:e=>{this.reviewVersion++;this.setState({otherLinesReviewed:e.target.checked,report:null,checking:false});}}),'I checked the other OCR lines for missed items')),
           s.otherLines.length>0 && !s.otherLinesReviewed && h('p',{className:'review-reminder'},'Open the other OCR lines and mark them reviewed before checking.'),
           h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],report:null,checking:false});}},'Add missing item'),
@@ -1026,7 +1033,7 @@ class BillCapture extends React.Component {
           h('button',{className:'capture-primary',disabled:!previewReady||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
-          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.abortLineRetry();this.clearItemPhotos();this.setState({lineRetry:null,text:e.target.value,pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Remove repeated summaries or duplicate lines before preparing the item list.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
+          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.abortLineRetry();this.clearItemPhotos();this.setState({lineRetry:null,text:e.target.value,pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Keep each separate charge. Correct only confirmed reading mistakes; compare possible repeats with the original before removing anything.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems(), h(HospitalRoomCheck,{key:s.hospitalReset}));
   }
 }

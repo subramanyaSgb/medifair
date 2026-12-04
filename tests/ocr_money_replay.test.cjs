@@ -29,13 +29,13 @@ test('a malformed amount is left for review rather than joined into a number', (
     [['','','',false],['','','',false]]);
   assert.match(state.items[0].raw, /12,34\.50/);
   assert.equal(state.printedTotal, '');
-  assert.ok(state.otherLines.includes('TOTAL 1,2.00'));
+  assert.ok(state.otherLines.map(row => row.raw).includes('TOTAL 1,2.00'));
 });
 
 test('does not pick a valid total over another visibly labelled malformed total', () => {
   const state = prepare('SYNTHETIC ITEM 2 10.00 20.00\nTOTAL 20.00\nNET PAYABLE 1,2.00');
   assert.equal(state.printedTotal, '');
-  assert.ok(state.otherLines.includes('NET PAYABLE 1,2.00'));
+  assert.ok(state.otherLines.map(row => row.raw).includes('NET PAYABLE 1,2.00'));
 });
 
 test('does not turn a signed or accounting-style total into a positive charge', () => {
@@ -43,7 +43,7 @@ test('does not turn a signed or accounting-style total into a positive charge', 
     'TOTAL ₹−10.00', 'TOTAL Rs. (10.00)', 'TOTAL: +10.00']) {
     const state = prepare('SYNTHETIC ITEM 1 10.00 10.00\n' + raw);
     assert.equal(state.printedTotal, '', raw);
-    assert.ok(state.otherLines.includes(raw), raw);
+    assert.ok(state.otherLines.map(row => row.raw).includes(raw), raw);
   }
 });
 
