@@ -34,3 +34,57 @@ def test_hospital_room_check_uses_confirmed_dates_without_uploading_a_bill(base_
         expect(section.get_by_text("Count difference: 0", exact=True)).to_be_visible()
         assert not any("/api/v1/extractions" in url for url in sent)
         browser.close()
+
+
+def test_room_count_keeps_confirmed_inputs_through_offline_and_unavailable_states(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 800})
+        sent = []
+
+        def respond(route):
+            sent.append(route.request.post_data_json)
+            if len(sent) == 1:
+                route.abort()
+            elif len(sent) == 2:
+                route.fulfill(status=503, json={"status": "unavailable"})
+            elif len(sent) == 3:
+                route.fulfill(json={"status": "compared"})
+            else:
+                route.continue_()
+
+        page.route("**/api/v1/hospital-reviews/room-days", respond)
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_text("Compare hospital room days or nights", exact=True).click()
+        section = page.get_by_role("group", name="Hospital room count")
+        section.get_by_label("Admission date").fill("2024-02-28")
+        section.get_by_label("Discharge date").fill("2024-03-01")
+        section.get_by_label("Charged room count").fill("3")
+        section.get_by_label("Counting convention").select_option("nights")
+        confirm = section.get_by_label("I confirmed the dates, count and convention")
+        confirm.check()
+        compare = section.get_by_role("button", name="Compare room count")
+        alert = section.get_by_role("alert")
+
+        page.context.set_offline(True)
+        compare.click()
+        expect(alert).to_contain_text("You’re offline.")
+        assert not sent
+        expect(confirm).to_be_checked()
+
+        page.context.set_offline(False)
+        compare.click()
+        expect(alert).to_contain_text("Could not connect")
+        expect(confirm).to_be_checked()
+        for count in (2, 3):
+            compare.click()
+            expect(alert).to_contain_text("Room count is unavailable")
+            expect(confirm).to_be_checked()
+            expect(section.get_by_text("Calendar count:", exact=False)).to_have_count(0)
+            assert len(sent) == count
+
+        compare.click()
+        expect(section.get_by_text("Calendar count: 2", exact=True)).to_be_visible()
+        expect(alert).to_have_count(0)
+        assert len(sent) == 4 and all(payload == sent[0] for payload in sent)
+        browser.close()

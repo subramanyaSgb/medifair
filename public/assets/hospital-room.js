@@ -26,6 +26,11 @@ class HospitalRoomCheck extends React.Component {
     event.preventDefault();
     const s = this.state;
     if (!this.valid() || !s.confirmed || this.request) return;
+    const retry = ' Your confirmed entries are still here. Try again.';
+    if (navigator.onLine === false) {
+      this.setState({result:null,error:'You’re offline. Reconnect and compare room count again.'});
+      return;
+    }
     const request = new AbortController();
     this.request = request;
     const timer = setTimeout(()=>request.abort(),15000);
@@ -36,13 +41,23 @@ class HospitalRoomCheck extends React.Component {
           admission_date:s.admitted,discharge_date:s.discharged,charged_count:Number(s.charged),
           convention:s.convention,confirmed:true,
         })});
-      if (!response.ok) throw new Error('Not read');
-      const result = await response.json();
+      const result = response.ok ? await response.json().catch(()=>null) : null;
       if (this.request !== request) return;
-      if (result.status !== 'compared') throw new Error('Not assessed');
-      this.setState({result});
+      if (response.status === 422) {
+        this.setState({error:'These entries could not be checked. Review the printed dates, count and method.'});
+      } else if (result?.status === 'compared' && result.convention === s.convention &&
+          result.charged_count === Number(s.charged) && Number.isSafeInteger(result.expected_count) &&
+          result.expected_count >= 0 && result.expected_count <= 3652059 &&
+          result.difference === result.charged_count - result.expected_count &&
+          typeof result.assumption === 'string' && result.assumption.trim() &&
+          typeof result.scope === 'string' && result.scope.trim()) {
+        this.setState({result});
+      } else {
+        this.setState({error:(request.signal.aborted ? 'Room count took too long.' : 'Room count is unavailable right now.')+retry});
+      }
     } catch {
-      if (this.request === request) this.setState({error:'Room count could not be compared. Check the dates and try again.'});
+      if (this.request === request) this.setState({error:
+        (request.signal.aborted ? 'Room count took too long.' : 'Could not connect to check room count.')+retry});
     } finally {
       clearTimeout(timer);
       if (this.request === request) {

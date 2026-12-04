@@ -13,6 +13,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Announce arithmetic review progress, result and connection failures; retry preserves confirmed items.
 - [x] Expose the loaded version and a newer-release hint as readable text, without reloading an in-progress bill.
 - [ ] Complete loading, empty, offline and error-state coverage for all other services.
+  - Room-count review preserves confirmed inputs through offline, disconnect and unusable-response states (FR-50–55; synthetic Chromium replay).
 - [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
 - [x] Document the [production UI/API boundary](docs/PRODUCTION_BOUNDARY.md) and separate sample findings from confirmed arithmetic.
 - [ ] Implement deterministic server-side production price decisions once the verified data and rule gates are met.
