@@ -230,7 +230,7 @@
     return new Blob(parts, {type:'application/pdf'});
   }
 
-  async function create(report) {
+  async function create(report, isCurrent = () => true) {
     const data = reviewData(report);
     const canvas = document.createElement('canvas');
     canvas.width = PAGE.width * PAGE.scale;
@@ -242,10 +242,11 @@
       const pages = paginate(ctx, data);
       const images = [];
       for (const [index,page] of pages.entries()) {
+        if (!isCurrent()) return null;
         renderPage(ctx, data, page, index, pages.length);
         images.push(await jpegBytes(canvas));
       }
-      return buildPdf(images, canvas.width, canvas.height);
+      return isCurrent() ? buildPdf(images, canvas.width, canvas.height) : null;
     } finally {
       canvas.width = 0;
       canvas.height = 0;

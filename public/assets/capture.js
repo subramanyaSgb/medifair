@@ -1020,7 +1020,8 @@ class BillCapture extends React.Component {
     this.reviewRequest = request;
     const timer = setTimeout(()=>request.abort(),15000);
     const timeoutMessage = 'The bill check took too long. Your confirmed entries are still here. Check confirmed items again.';
-    this.setState({checking:true,error:'',reviewError:null,pdfError:'',shareNotice:'',report:null});
+    this.pdfJob = null; // A previous report must not hold this check’s export controls.
+    this.setState({checking:true,error:'',reviewError:null,pdfPreparing:false,pdfError:'',shareNotice:'',report:null});
     try {
       const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json().catch(() => null);
@@ -1075,7 +1076,7 @@ class BillCapture extends React.Component {
     this.setState({pdfPreparing:true,pdfError:''});
     const isCurrent = ()=>this.pdfJob === job && this.state.report === report && this.reviewVersion === revision;
     try {
-      const pdf = await globalThis.MediFairArithmeticPdf.create(report);
+      const pdf = await globalThis.MediFairArithmeticPdf.create(report,isCurrent);
       if (isCurrent()) this.saveReport(pdf,'medifair-arithmetic-report.pdf');
     } catch {
       if (isCurrent()) this.setState({pdfError:'The PDF could not be made on this device. Use the printable report instead.'});
