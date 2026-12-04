@@ -722,6 +722,10 @@ class BillCapture extends React.Component {
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
             h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal','aria-invalid':!this.validTotal()||undefined,onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
             s.printedTotal && h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.totalConfirmed,disabled:!this.validTotal(),onChange:e=>{this.reviewVersion++;this.setState({totalConfirmed:e.target.checked,report:null,checking:false});}}),'I checked the printed total against the photo'), this.renderAdjustments(h,s)),
+          s.items.length===0 && h('section',{className:'review-limit','aria-labelledby':'no-itemised-charges'},
+            h('h3',{id:'no-itemised-charges'},'No itemised charges were recognised'),
+            h('p',null,'This can be a summary bill or a reading error. A total alone is not enough to check individual charges.'),
+            h('p',null,'If the original only lists totals, ask the billing desk for an itemised bill with descriptions, quantities and amounts. If you can read the lines on the original, add and confirm them manually.')),
           h('div',{className:'review-count'},h('strong',null,`${s.items.length} item${s.items.length===1?'':'s'} to review`),h('span',null,`${s.items.filter(item=>item.confirmed).length} confirmed`)),
           h('div',{className:'item-list'},s.items.map((item,index)=>{
             const {key,invalid,expected} = review[index];
