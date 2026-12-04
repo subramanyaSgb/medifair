@@ -28,3 +28,24 @@ test('arithmetic export escapes supplied text and omits unconfirmed/private data
   assert.match(html, /&lt;img src=&quot;https:\/\/example\.invalid&quot;&gt;/);
   assert.doesNotMatch(html, /<img\s|Do not export/);
 });
+
+test('clarification draft only raises unresolved arithmetic from a confirmed report', () => {
+  const capture = fs.readFileSync(path.join(__dirname, '../public/assets/capture.js'), 'utf8');
+  const format = report => vm.runInNewContext(capture + '\nformatBillClarification(report);', {
+    React: {Component: class {}}, report,
+  });
+  const report = {source:'User-confirmed bill entries', bill_date:'2024-02-29', total:'24.00',
+    printed_total:'21.00', item_sum_difference:'3.00', lines:[{description:'A private medicine',difference:'0.00'}]};
+  const draft = format(report);
+  assert.match(draft, /Subject: Request to clarify bill totals/);
+  assert.match(draft, /2024-02-29/);
+  assert.match(draft, /₹24\.00.*₹21\.00/s);
+  assert.match(draft, /tax, discount and rounding/);
+  assert.match(draft, /not a claim of overcharging/);
+  assert.doesNotMatch(draft, /private medicine/);
+  assert.equal(format({...report,adjustments:{discount:'-3.00'},reconciled_total:'21.00',reconciled_difference:'0.00'}),null);
+  assert.equal(format({...report,source:'OCR guess'}),null);
+  assert.equal(format({...report,printed_total:null,item_sum_difference:null}),null);
+  assert.match(format({...report,printed_total:null,lines:[{description:'Do not disclose',difference:'-1.00'}]}),
+    /check the quantity, unit price and line amount for item 1/i);
+});
