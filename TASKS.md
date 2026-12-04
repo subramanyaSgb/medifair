@@ -197,6 +197,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Validate PIN input and link to PMBI's live official Kendra locator.
 - [ ] Show verified store code, address, PIN and district inside MediFair. The official website endpoint currently returns HTTP 500 to direct search requests; verify reuse terms and a dependable feed first.
   - PMBI copyright page requires permission before reproducing portal material; its live listing endpoint returned HTTP 500 on 2026-12-02. Third-party listings for 560100 exist, but reuse rights and official accuracy are unverified.
+- [x] Let users submit a PIN by keyboard; announce errors and clear the old result when the PIN changes.
 - [ ] Provide directions for the user's selected verified store address.
 - [ ] Record the official feed's licence, update time and refresh behavior; retest on mobile.
 

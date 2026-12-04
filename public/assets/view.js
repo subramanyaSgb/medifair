@@ -2,7 +2,7 @@
 const screenTemplate = document.getElementById("bill-screen").content.firstElementChild;
 const attributeNames = {
   class: "className", for: "htmlFor", tabindex: "tabIndex", maxlength: "maxLength", inputmode: "inputMode",
-  onclick: "onClick", onchange: "onChange", oninput: "onInput", onkeydown: "onKeyDown", oncancel: "onCancel",
+  onclick: "onClick", onchange: "onChange", oninput: "onInput", onkeydown: "onKeyDown", oncancel: "onCancel", onsubmit: "onSubmit",
   "stroke-width": "strokeWidth", "stroke-linecap": "strokeLinecap",
   "stroke-linejoin": "strokeLinejoin", "fill-rule": "fillRule", "clip-rule": "clipRule"
 };
