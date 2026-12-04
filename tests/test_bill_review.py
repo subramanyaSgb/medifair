@@ -99,7 +99,7 @@ def test_printed_total_requires_confirmation_and_uses_decimal_arithmetic():
 
 def test_release_metadata():
     result = client.get("/healthz").json()
-    assert result["version"] == "0.2.66"
+    assert result["version"] == "0.2.67"
     assert result["price_references_verified"] is False
 
 
