@@ -184,7 +184,7 @@ def test_redacted_upload_and_text_review(base_url, width):
         assert page.evaluate("document.body.scrollWidth") == width
         item.get_by_label("Quantity", exact=True).fill("3")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_have_count(0)
-        expect(page.get_by_label("Application version")).to_contain_text("v0.2.46")
+        expect(page.get_by_label("Application version")).to_contain_text("v0.2.47")
         assert sent[0]["consent"] is True
         assert sent[0]["image"].startswith("data:image/jpeg;base64,")
         assert bytes(preview_bytes) == base64.b64decode(sent[0]["image"].split(",", 1)[1])
@@ -345,7 +345,7 @@ def test_kendra_search_uses_official_directory(base_url):
         page.goto(base_url + "/?screen=kendra")
         assert "Sample Kendra" not in page.locator("body").inner_text()
         page.get_by_label("PIN code").fill("560001")
-        page.get_by_role("button", name="Search").click()
+        page.get_by_role("button", name="Show PIN for locator").click()
         expect(page.get_by_role("link", name="Open PMBI Kendra locator")).to_have_attribute(
             "href", "https://janaushadhi.gov.in/locate-kendra"
         )

@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediFair - Medicine bill checker</title>
-<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.46">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.47">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/release.js?v=0.2.46"></script><script defer src="/assets/pwa.js?v=0.2.46"></script><script defer src="/assets/view.js?v=0.2.46"></script><script defer src="/assets/hospital-room.js?v=0.2.46"></script><script defer src="/assets/arithmetic-pdf.js?v=0.2.46"></script><script defer src="/assets/capture.js?v=0.2.46"></script><script defer src="/assets/medifair.js?v=0.2.46"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
+<script defer src="/assets/release.js?v=0.2.47"></script><script defer src="/assets/pwa.js?v=0.2.47"></script><script defer src="/assets/view.js?v=0.2.47"></script><script defer src="/assets/hospital-room.js?v=0.2.47"></script><script defer src="/assets/arithmetic-pdf.js?v=0.2.47"></script><script defer src="/assets/capture.js?v=0.2.47"></script><script defer src="/assets/medifair.js?v=0.2.47"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -481,21 +481,22 @@ Add a missed line
 <div class="screen screen-kendra" style="padding: 20px 16px; display: flex; flex-direction: column; gap: 14px">
 <div style="padding: 0 4px; display: flex; flex-direction: column; gap: 4px">
 <h2 style="margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -0.015em">Find a Jan Aushadhi Kendra</h2>
-<p style="margin: 0; font-size: 15px; color: #56625D">Search the official PMBI directory by PIN.</p>
+<p style="margin: 0; font-size: 15px; color: #56625D">Enter your PIN here, then use it on the official PMBI site. MediFair does not look up store records.</p>
 </div>
-<div style="display: flex; flex-direction: column; gap: 6px">
+<form onSubmit="{{searchPin}}" style="display: flex; flex-direction: column; gap: 6px">
 <label for="mf-pin" style="font-size: 12px; font-weight: 600; color: #3D4A45">PIN code</label>
 <div style="display: flex; gap: 8px">
-<input id="mf-pin" type="text" inputmode="numeric" maxlength="6" value="{{pin}}" onChange="{{setPin}}" placeholder="560001" style="flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9CFC8; border-radius: 12px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; letter-spacing: 0.12em; color: #15201C">
-<button type="button" onClick="{{searchPin}}" style="height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: #0E5E50; color: #FFFFFF; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Search</button>
+<input id="mf-pin" name="pin" aria-invalid="{{pinError}}" aria-describedby="{{pinDescription}}" type="text" inputmode="numeric" maxlength="6" value="{{pin}}" onChange="{{setPin}}" placeholder="560001" style="flex: 1; min-width: 0; height: 52px; box-sizing: border-box; padding: 0 14px; border: 1px solid #C9CFC8; border-radius: 12px; background: #FFFFFF; font: 500 18px 'IBM Plex Mono', monospace; letter-spacing: 0.12em; color: #15201C">
+<button type="submit" style="height: 52px; padding: 0 20px; border: 0; border-radius: 12px; background: #0E5E50; color: #FFFFFF; font: 600 15px 'IBM Plex Sans', sans-serif; cursor: pointer">Show PIN for locator</button>
 </div>
-<sc-if value="{{pinError}}"><div role="alert" style="font-size: 13px; color: #A3261B">Enter a six-digit PIN code.</div></sc-if>
-</div>
+<sc-if value="{{pinError}}"><div id="mf-pin-error" role="alert" style="font-size: 13px; color: #A3261B">Enter a six-digit PIN code.</div></sc-if>
+</form>
+<p role="status" class="visually-hidden">{{pinAnnouncement}}</p>
 <sc-if value="{{hasOfficialPin}}">
 <div class="official-locator-card">
 <h3>Check official Kendra listings</h3>
 <p>Your PIN: <strong>{{officialPin}}</strong>. The PMBI locator is the source for current store codes and addresses. Enter this PIN there to see its results.</p>
-<a href="https://janaushadhi.gov.in/locate-kendra" target="_blank" rel="noopener noreferrer">Open PMBI Kendra locator ?</a>
+<a href="https://janaushadhi.gov.in/locate-kendra" target="_blank" rel="noopener noreferrer">Open PMBI Kendra locator</a>
 <p>Choose a store on the official site, then use its address in your maps app for directions. Call ahead to confirm opening hours and stock. Distance and stock are not verified by MediFair.</p>
 </div>
 </sc-if>

@@ -417,10 +417,22 @@ class Component extends React.Component {
       { id: 'clean', title: 'Clean bill', sub: 'All fine, but you can pay less', bg: '#E3F0EC', fg: '#0B5246', isHosp: false, isPharm: true }
     ].map(function (c) { return Object.assign(c, { open: function () { self.loadBill(c.id); } }); });
 
-    v.pin = S.pin; v.pinError = S.pinError; v.kendras = []; v.hasKendras = false; v.officialPin = S.officialPin || ''; v.hasOfficialPin = !!S.officialPin;
-    v.setPin = function (e) { self.setState({ pin: e.target.value.replace(/\D/g, '').slice(0, 6), pinError: false }); };
-    v.searchPin = function () {
-      if (!/^\d{6}$/.test(S.pin)) { self.setState({ pinError: true, kendras: null }); return; }
+    v.pin = S.pin; v.pinError = S.pinError; v.officialPin = S.officialPin || '';
+    v.hasOfficialPin = !!v.officialPin;
+    v.pinDescription = v.pinError ? 'mf-pin-error' : undefined;
+    v.pinAnnouncement = v.hasOfficialPin
+      ? 'PIN ' + v.officialPin.split('').join(' ') + ' ready. Open the official PMBI locator to find stores.' : '';
+    v.setPin = function (e) {
+      var pin = e.target.value.replace(/\D/g, '').slice(0, 6);
+      self.setState({ pin: pin, pinError: false, officialPin: pin === S.pin ? S.officialPin : '' });
+    };
+    v.searchPin = function (e) {
+      e.preventDefault();
+      if (!/^\d{6}$/.test(S.pin)) {
+        self.setState({ pinError: true, officialPin: '' });
+        e.currentTarget.elements.namedItem('pin').focus();
+        return;
+      }
       self.setState({ pinError: false, officialPin: S.pin });
     };
     var demo = ['Sample only', '#7A4E00', '#C98A12'];
