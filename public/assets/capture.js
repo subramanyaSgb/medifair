@@ -44,6 +44,31 @@ function lineReview(item) {
 }
 
 /* This portable report is built entirely on the device, without photos or raw OCR. */
+function formatBillClarification(report) {
+  if (report?.source !== 'User-confirmed bill entries') return null;
+  const money = value => typeof value === 'string' && /^-?\d+\.\d{2}$/.test(value);
+  const nonzero = value => money(value) && Number(value) !== 0;
+  const reconciled = report.adjustments && money(report.reconciled_total);
+  const total = reconciled ? report.reconciled_total : report.total;
+  const difference = reconciled ? report.reconciled_difference : report.item_sum_difference;
+  const showTotal = money(total) && money(report.printed_total) && nonzero(difference);
+  const rows = (report.lines || []).flatMap((row, index) =>
+    nonzero(row.difference) ? [index + 1] : []);
+  if (!showTotal && !rows.length) return null;
+  const text = ['Subject: Request to clarify bill totals', '', 'Dear Billing Team,', '',
+    'Could you please help me understand the calculations on my bill?'];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(report.bill_date || '')) text.push('Bill date: ' + report.bill_date);
+  if (showTotal) {
+    const label = reconciled ? 'item amounts after the adjustments I entered' : 'item amounts I entered';
+    text.push('', `The ${label} add up to ₹${total}, and the printed total is ₹${report.printed_total}.`,
+      'Please share the itemised calculation, including any tax, discount and rounding.');
+  }
+  if (rows.length) text.push('', 'Please check the quantity, unit price and line amount for item ' +
+    rows.join(', ') + ' in the order I reviewed them.');
+  text.push('', 'This is a request for clarification, not a claim of overcharging.', '', 'Thank you.');
+  return text.join('\n');
+}
+
 function formatArithmeticReport(report) {
   const escape = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;',
@@ -662,6 +687,11 @@ class BillCapture extends React.Component {
     if (this.state.report) this.saveReport(new Blob([formatArithmeticReport(this.state.report)],
       {type:'text/html;charset=utf-8'}),'medifair-arithmetic-report.html');
   }
+  downloadClarificationDraft() {
+    const draft = formatBillClarification(this.state.report);
+    if (draft) this.saveReport(new Blob([draft],{type:'text/plain;charset=utf-8'}),
+      'medifair-bill-clarification-draft.txt');
+  }
   async downloadPdfReport() {
     const report = this.state.report, revision = this.reviewVersion;
     if (!report || this.pdfJob) return;
@@ -717,6 +747,7 @@ class BillCapture extends React.Component {
   renderItems() {
     const h = React.createElement, s = this.state;
     if (!s.items) return null;
+    const clarification = formatBillClarification(s.report);
     const review = s.items.map(lineReview);
     const counts = new Map();
     for (const {key} of review) if (key !== null) counts.set(key,(counts.get(key)||0)+1);
@@ -803,6 +834,10 @@ class BillCapture extends React.Component {
           this.shareSupported() && h('button',{type:'button',onClick:()=>this.shareReportFile()},'Share report file'),
           typeof navigator.clipboard?.writeText === 'function' &&
             h('button',{type:'button',onClick:()=>this.copyReportSummary()},'Copy arithmetic summary')),
+        clarification && h('details',{className:'other-lines'},h('summary',null,'Preview clarification letter draft'),
+          h('p',null,'Check the draft and edit it before sharing. It contains confirmed totals or item positions, not item names. Nothing is sent.'),
+          h('p',{style:{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}},clarification),
+          h('button',{type:'button',onClick:()=>this.downloadClarificationDraft()},'Download letter draft')),
         s.shareNotice && h('p',{role:'status'},s.shareNotice),
         s.pdfError && h('p',{role:'status'},s.pdfError),
         h('p',null,'Both downloads contain confirmed entries, not the bill photo or raw text. Use the printable report for selectable text or a screen reader. Keep downloaded reports private.'),

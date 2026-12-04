@@ -99,7 +99,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Sample findings, filters, expansion and editable clarification letter.
 - [ ] Production findings with rule, source link, notification, effective date, snapshot and caveats.
 - [ ] Severity communicated by text and icon alongside colour.
-- [ ] Generate letters from revalidated confirmed data with appropriate request sections.
+- [x] Draft a neutral billing clarification from server-validated arithmetic, omitting item names and never sending it.
+- [ ] Add source-backed request sections when verified reference rules are available.
 - [ ] Verify current complaint routes and supporting links.
 - [x] Download confirmed arithmetic as a private, on-device A4 PDF with print QA and an accessible HTML alternative.
 - [ ] Include primary source citations for production findings once those rules and references are verified.

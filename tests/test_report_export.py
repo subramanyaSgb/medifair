@@ -20,6 +20,8 @@ def test_confirmed_arithmetic_download_is_private_and_printable(base_url, tmp_pa
         }))
         page.goto(base_url + "/?screen=capture")
         export = page.get_by_role("button", name="Download printable report")
+        draft = page.get_by_text("Preview clarification letter draft", exact=True)
+        expect(draft).to_have_count(0)
         expect(export).to_have_count(0)
         page.get_by_label("Choose bill photo").set_input_files(
             {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
@@ -37,6 +39,16 @@ def test_confirmed_arithmetic_download_is_private_and_printable(base_url, tmp_pa
         expect(export).to_have_count(0)
         page.get_by_role("button", name="Check confirmed items").click()
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_be_visible()
+        draft.click()
+        with page.expect_download() as letter:
+            page.get_by_role("button", name="Download letter draft").click()
+        letter_path = tmp_path / "draft.txt"
+        assert letter.value.suggested_filename == "medifair-bill-clarification-draft.txt"
+        letter.value.save_as(letter_path)
+        letter_text = letter_path.read_text(encoding="utf-8")
+        assert "₹20.00" in letter_text and "₹19.00" in letter_text
+        assert "not a claim of overcharging" in letter_text
+        assert "<img" not in letter_text
         with page.expect_download() as result:
             export.click(timeout=1500)
         downloaded = result.value
@@ -61,6 +73,7 @@ def test_confirmed_arithmetic_download_is_private_and_printable(base_url, tmp_pa
         assert opened.evaluate("document.body.scrollWidth") == 360
         assert opened.pdf().startswith(b"%PDF-")
         item.get_by_label("Amount", exact=True).fill("21.00")
+        expect(draft).to_have_count(0)
         expect(export).to_have_count(0)
         browser.close()
 
