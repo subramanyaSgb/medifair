@@ -112,12 +112,16 @@ function normalizedPrintedDate(value) {
   return [year,month,day].map(v=>String(v).padStart(2,'0')).join('-');
 }
 
+function expectedLinePaise(item) {
+  // Backend uses ROUND_HALF_UP to a paise. Avoid floating-point edge cases.
+  return (minorUnits(item.quantity,3) * minorUnits(item.unit_price,2) + 500n) / 1000n;
+}
+
 function lineReview(item) {
   const invalid = ITEM_FIELDS.filter(([key])=>!itemFieldValid(key,item[key]));
   if (invalid.length) return {invalid,expected:null,key:null};
   const quantity = minorUnits(item.quantity,3), rate = minorUnits(item.unit_price,2), amount = minorUnits(item.amount,2);
-  // Backend uses ROUND_HALF_UP to a paise. Avoid floating-point edge cases.
-  const expected = (quantity * rate + 500n) / 1000n;
+  const expected = expectedLinePaise(item);
   const name = item.description.trim().replace(/\s+/g,' ').toLowerCase();
   return {invalid,expected:expected===amount?null:`${expected / 100n}.${String(expected % 100n).padStart(2,'0')}`,
     key:JSON.stringify([name,String(quantity),String(rate),String(amount)])};
@@ -148,6 +152,40 @@ function summaryDetailHints(rows, items, totals) {
     const same = details.filter(([,detail])=>total(detail)===value);
     return same.length===1 ? [{summary,detail:same[0][0]}] : [];
   });
+}
+
+// Confirm that the complete-looking result belongs to the exact request used
+// for this review, not another set of lines or an old bill. Keep display/export
+// behind the check. Compare paise rather than formatting or floating point.
+function reportMatchesConfirmedBill(report, submitted) {
+  const amount = value => minorUnits(value,2);
+  const same = (value, cents) => typeof value==='string' && /^-?\d{1,14}\.\d{2}$/.test(value) &&
+    amount(value)===cents;
+  let total = 0n;
+  for (const [index,line] of submitted.lines.entries()) {
+    const result = report.lines[index];
+    const entered = amount(line.amount);
+    const expected = expectedLinePaise(line);
+    if (result.description.trim() !== line.description.trim() ||
+        (result.billing_unit ?? null) !== line.billing_unit ||
+        !same(result.amount,entered) || !same(result.expected_amount,expected) ||
+        !same(result.difference,entered-expected)) return false;
+    total += entered;
+  }
+  if (!same(report.total,total) || (report.bill_date ?? null) !== submitted.bill_date) return false;
+  if (submitted.printed_total === null) return true;
+  const printed = amount(submitted.printed_total);
+  if (!same(report.printed_total,printed) || !same(report.item_sum_difference,total-printed)) return false;
+  const adjustments = Object.entries(submitted.adjustments);
+  if (!adjustments.length) return true;
+  if (Object.keys(report.adjustments).length !== adjustments.length) return false;
+  let reconciled = total;
+  for (const [key,value] of adjustments) {
+    const signed = key==='discount' ? -amount(value) : amount(value);
+    if (!same(report.adjustments[key],signed)) return false;
+    reconciled += signed;
+  }
+  return same(report.reconciled_total,reconciled) && same(report.reconciled_difference,reconciled-printed);
 }
 
 // A partial success is not a verified arithmetic result and must not reach export.
@@ -1071,7 +1109,14 @@ class BillCapture extends React.Component {
   async checkItems() {
     const items = this.state.items, adjustments = this.enteredAdjustments();
     if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.readyDate() || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || !this.validAdjustments() || (Object.keys(adjustments).length && !this.state.adjustmentsConfirmed) || this.state.checking) return;
-    const resultExpected = {lineCount:items.length,hasTotal:!!this.state.printedTotal,
+    const submitted = {
+      lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>
+        ({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),
+      printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,
+      bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,
+      adjustments_confirmed:this.state.adjustmentsConfirmed,
+    };
+    const resultExpected = {lineCount:submitted.lines.length,hasTotal:submitted.printed_total!==null,
       hasAdjustments:Object.keys(adjustments).length > 0};
     const revision = ++this.reviewVersion;
     this.abortReview();
@@ -1086,11 +1131,16 @@ class BillCapture extends React.Component {
     this.pdfJob = null; // A previous report must not hold this check’s export controls.
     this.setState({checking:true,error:'',reviewError:null,pdfPreparing:false,pdfError:'',shareNotice:'',report:null});
     try {
-      const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
+      const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,
+        headers:{'Content-Type':'application/json'},body:JSON.stringify(submitted)});
       const report = await response.json().catch(() => null);
       if (revision !== this.reviewVersion) return;
       if (request.signal.aborted) this.setState({reviewError:{revision,message:timeoutMessage}});
-      else if (response.ok && billReviewResultUsable(report,resultExpected)) this.setState({report});
+      else if (response.ok && billReviewResultUsable(report,resultExpected)) {
+        if (reportMatchesConfirmedBill(report,submitted)) this.setState({report});
+        else this.setState({reviewError:{revision,
+          message:'Bill arithmetic did not match your confirmed entries. Your confirmed entries are still here. Check confirmed items again.'}});
+      }
       else if (response.ok) this.setState({reviewError:{revision,
         message:'Bill arithmetic came back incomplete. Your confirmed entries are still here. Check confirmed items again.'}});
       else {
