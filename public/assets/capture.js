@@ -11,6 +11,8 @@ const PRINTED_ADJUSTMENT_LABELS = {
 const BILLING_UNIT_LABELS = Object.freeze({individual:"Individual unit", pack:"Pack", other:"Other printed unit"});
 // Keep signed and parenthesized amounts in the candidate count, but never suggest them.
 const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–—(\-]\s*)?(?:(?:₹|Rs\.?)\s*)?(?:[+−–—(\-]\s*)?[\d,]+(?:\.\d{1,2})?\s*\)?)$/i;
+// A narrow OCR lookalike, not a corrected total. Require one amount-like token and no item columns.
+const UNCLEAR_DUE_ROW = /^(?:met\s+payable|net\s+payab1e)\b(?:\s*:\s*|\s+)(?:(?:₹|Rs\.?)\s*)?[+−-]?\d[\d,.]*$/i;
 const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
 const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
 
@@ -684,7 +686,13 @@ class BillCapture extends React.Component {
       return raw ? [{raw,sourcePage:starts && starts.length > 1 ? pageIndex + 1 : null}] : [];
     });
     const items = [], otherLines = [], totalCandidates = [];
+    let unclearDue = false;
     for (const {raw,sourcePage} of lines) {
+      if (UNCLEAR_DUE_ROW.test(raw)) {
+        unclearDue = true;
+        otherLines.push({raw,sourcePage});
+        continue;
+      }
       const totalMatch = raw.match(TOTAL_ROW);
       if (totalMatch) {
         const printed = totalMatch[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim();
@@ -701,7 +709,7 @@ class BillCapture extends React.Component {
       else otherLines.push({raw,sourcePage});
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
-    const suggestion = totalCandidates.length===1 && totalCandidates[0].value ? totalCandidates[0] : null;
+    const suggestion = !unclearDue && totalCandidates.length===1 && totalCandidates[0].value ? totalCandidates[0] : null;
     const summaryHints = summaryDetailHints(lines,items,totalCandidates);
     const dateRows = lines.map(({raw,sourcePage})=>({match:raw.match(DATE_ROW),sourcePage})).filter(row=>row.match);
     const explicitDate = dateRows.length === 1 && /^(?:bill|invoice)\s+date\b/i.test(dateRows[0].match[0]) ?
@@ -1038,6 +1046,8 @@ class BillCapture extends React.Component {
             h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
             totalCount > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
+            textLines.some(line=>UNCLEAR_DUE_ROW.test(line)) && h('p',{className:'review-reminder'},
+              'A line may be the amount due, but its label is unclear. Check the bill and enter the printed total yourself; nothing was filled in.'),
             s.summaryHints?.map(({summary,detail})=>h('p',{key:summary,className:'review-reminder'},
               `Page ${summary} is labelled as a summary and shows the same total as itemised page ${detail}. Compare the pages before entering the printed amount due. No charges were removed.`)),
             questionableDate && h('p',{className:'review-reminder'},'The bill date may be unreadable or invalid. Check it against the original; no date is inferred.'),

@@ -152,3 +152,48 @@ def test_review_inputs_explain_errors_and_unblock_after_correction(base_url):  #
         expect(page.get_by_text("Compared after confirmed adjustments:")).to_be_visible()
         assert page.evaluate("document.body.scrollWidth") == 320
         browser.close()
+
+
+def test_misread_amount_due_stays_in_other_lines_without_hiding_real_items(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 850})
+        text = (
+            "SYNTHETIC A 1 15.00 15.00\n"
+            "MET PAYABLE 2 12.00 24.00\n"
+            "MET PAYABLE 2.756.99\n"
+            "NET PAYAB1E: 2,756.99"
+        )
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={"text": text}))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": PNG}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_text("2 items to review")).to_be_visible()
+        item = page.get_by_role("group", name="Item 2", exact=True)
+        expect(item.get_by_label("Description")).to_have_value("MET PAYABLE")
+        expect(page.get_by_label("Printed bill total", exact=True)).to_have_value("")
+        expect(page.get_by_text("A line may be the amount due", exact=False)).to_be_visible()
+        page.get_by_text("2 other OCR lines to inspect").click()
+        expect(page.get_by_text("MET PAYABLE 2.756.99", exact=True)).to_be_visible()
+        expect(page.get_by_text("NET PAYAB1E: 2,756.99", exact=True)).to_be_visible()
+        for check in page.get_by_label("I checked this item against the photo").all():
+            check.check()
+        review = page.get_by_role("button", name="Check confirmed items")
+        expect(review).to_be_disabled()
+        page.get_by_label("I checked the other OCR lines for missed items").check()
+        expect(review).to_be_enabled()
+        page.get_by_role("button", name="Add line 1 as item").click()
+        expect(page.get_by_text("3 items to review")).to_be_visible()
+        expect(review).to_be_disabled()
+        page.get_by_label("Extracted bill text").fill(text + "\nTOTAL 39.00")
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_text("2 items to review")).to_be_visible()
+        expect(page.get_by_text("3 other OCR lines to inspect")).to_be_visible()
+        expect(page.get_by_label("Printed bill total", exact=True)).to_have_value("")
+        assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()
