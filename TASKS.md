@@ -155,6 +155,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Show configured upload status and check failures on Sources; never imply provider uptime.
 - [ ] Health reporting for source freshness, disabled rules and upstream availability.
 - [ ] Scrubbed error monitoring, deployment rollback and uptime checks.
+  - Repeatable [release smoke and rollback procedure](docs/RELEASE_RUNBOOK.md); production rollback and continuous monitoring have not been exercised.
 - [ ] Dependency updates and production configuration documentation.
 
 ## Evaluation and release
