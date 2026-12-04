@@ -3,7 +3,7 @@
 import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -32,6 +32,7 @@ class BillLine(BaseModel):
     quantity: Quantity
     unit_price: Money
     amount: Money
+    billing_unit: Literal["individual", "pack", "other"] | None = None
     confirmed: StrictBool = False
 
 
@@ -122,6 +123,7 @@ def review_bill(bill: BillReview):
         "lines": [
             {
                 "description": line.description,
+                **({"billing_unit": line.billing_unit} if line.billing_unit is not None else {}),
                 "expected_amount": money(line.quantity * line.unit_price),
                 "amount": money(line.amount),
                 "difference": money(line.amount - Decimal(money(line.quantity * line.unit_price))),

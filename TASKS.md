@@ -66,7 +66,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Map plain OCR and verified reference fields into the labeled representation.
 - [x] Implement local exact-only candidate selection and abstain on ambiguity; keep live price matching disabled.
 - [x] Resolve explicitly labeled packs versus individual units in the offline matcher.
-- [ ] Collect and confirm the billing-unit basis in the upload review flow.
+- [x] Record an optional printed unit basis in confirmed upload reviews; unclear units stay blank and no pack conversion is inferred.
 - [ ] Use decimal arithmetic and a calibrated rounding tolerance.
 - [ ] Printed MRP and pro-rata cut-strip checks with verified legal basis.
 - [ ] Scheduled-formulation ceilings using the bill-date reference and applicable GST.

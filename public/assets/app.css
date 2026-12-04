@@ -77,3 +77,5 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 
 .bill-capture dialog{box-sizing:border-box;width:min(28rem,calc(100% - 2rem));border:1px solid #9bad9f;border-radius:1rem;padding:1.25rem;color:#15201c}
 .bill-capture dialog::backdrop{background:rgba(21,32,28,.5)}
+
+.bill-item .billing-unit-select{width:100%;min-height:42px;padding:7px 10px;border:1px solid #9aa7a1;border-radius:8px;background:#fff;color:#15201c;font:inherit}

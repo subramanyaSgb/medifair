@@ -2,6 +2,7 @@ const PRINTED_ADJUSTMENT_LABELS = {
   discount:'Discount', tax:'Tax', other_charges:'Other charges', rounding:'Rounding',
 };
 
+const BILLING_UNIT_LABELS = Object.freeze({individual:"Individual unit", pack:"Pack", other:"Other printed unit"});
 const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\s*[:\-]?\s*(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i;
 const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
 const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
@@ -75,7 +76,7 @@ function formatArithmeticReport(report) {
   })[character]);
   const money = value => '₹' + escape(value);
   const rows = report.lines.map((line, index) =>
-    `<tr><th scope="row">${index + 1}. ${escape(line.description)}</th><td>${money(line.expected_amount)}</td><td>${money(line.amount)}</td><td>${money(line.difference)}</td></tr>`
+    `<tr><th scope="row">${index + 1}. ${escape(line.description)}${Object.hasOwn(BILLING_UNIT_LABELS,line.billing_unit) ? ` (${escape(BILLING_UNIT_LABELS[line.billing_unit])})` : ''}</th><td>${money(line.expected_amount)}</td><td>${money(line.amount)}</td><td>${money(line.difference)}</td></tr>`
   ).join('');
   const reconciliation = report.adjustments ?
     `<ul>${Object.entries(PRINTED_ADJUSTMENT_LABELS).filter(([key]) => key in report.adjustments)
@@ -660,7 +661,7 @@ class BillCapture extends React.Component {
     this.reviewRequest = request;
     this.setState({checking:true,error:'',pdfError:'',shareNotice:'',report:null});
     try {
-      const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
+      const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json();
       if (!response.ok) throw new Error(report.error?.message || 'Check the entries and try again.');
       if (revision === this.reviewVersion) this.setState({report});
@@ -808,6 +809,10 @@ class BillCapture extends React.Component {
             item.raw && h('p',{className:'raw-line'},`OCR line: ${item.raw}`),
             h('label',null,'Description',h('input',{value:item.description,maxLength:300,'aria-invalid':!itemFieldValid('description',item.description)||undefined,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
             h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal','aria-invalid':!itemFieldValid(key,item[key])||undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
+            h('label',null,'Billing unit as printed (optional)',h('select',{className:'billing-unit-select',
+              value:item.billing_unit||'',onChange:e=>this.updateItem(item.id,'billing_unit',e.target.value)},
+              h('option',{value:''},'Not specified or unclear'),
+              Object.entries(BILLING_UNIT_LABELS).map(([key,label])=>h('option',{key,value:key},label)))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
             h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);if(s.lineRetry?.itemId===item.id)this.closeLineRetry();this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
           s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
@@ -819,7 +824,8 @@ class BillCapture extends React.Component {
             h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed)||!this.readyDate()||!this.validTotal()||(s.printedTotal&&!s.totalConfirmed)||!this.validAdjustments(s)||(Object.keys(this.enteredAdjustments(s)).length&&!s.adjustmentsConfirmed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
       s.report && h('section',{className:'review-results'},h('h2',null,'Bill arithmetic'),h('p',null,`Source: ${s.report.source} \u00b7 Checked ${s.report.checked_on}`),
         s.report.bill_date && h('p',null,`Confirmed bill date: ${s.report.bill_date}`),
-        h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
+        h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),
+          Object.hasOwn(BILLING_UNIT_LABELS,line.billing_unit) && h('p',null,`Confirmed unit: ${BILLING_UNIT_LABELS[line.billing_unit]}`),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
         s.report.printed_total !== null && h('div',{className:'printed-total-result'},h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),s.report.adjustments && h('div',null,
           h('ul',null,Object.entries(PRINTED_ADJUSTMENT_LABELS).filter(([key])=>key in s.report.adjustments)
             .map(([key,label])=>h('li',{key},`${label}: ₹${s.report.adjustments[key]}`))),
