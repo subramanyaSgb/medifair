@@ -11,7 +11,7 @@ OCR_TEXT = (
     "INVOICE DATE: 31/04/2026\n"
     "SYNTHETIC A 2 10.00 19.00\nSYNTHETIC A 2 10.00 19.00\n"
     "SYNTHETIC B 3.50\nROUNDING TEST 1.005 1.00 1.01\n"
-    "TOTAL 19.00\nGRAND TOTAL 38.00"
+    "EXTRA COLUMN SAMPLE 3 10.00 12.00 30.00\nTOTAL 19.00\nGRAND TOTAL 38.00"
 )
 
 
@@ -28,7 +28,7 @@ def test_review_flags_uncertain_values_without_changing_or_removing_rows(base_ur
         page.get_by_role("checkbox").check()
         page.get_by_role("button", name="Read redacted bill").click()
         page.get_by_role("button", name="Prepare bill items").click()
-        expect(page.get_by_text("4 items to review")).to_be_visible()
+        expect(page.get_by_text("5 items to review")).to_be_visible()
         expect(page.get_by_text("The reader found multiple totals.", exact=False)).to_be_visible()
         expect(page.get_by_label("Printed bill total")).to_have_value("")
         expect(page.get_by_text("The bill date may be unreadable or invalid.", exact=False)).to_be_visible()
@@ -41,6 +41,12 @@ def test_review_flags_uncertain_values_without_changing_or_removing_rows(base_ur
         expect(third.get_by_label("Quantity", exact=True)).to_have_attribute("aria-invalid", "true")
         expect(third.get_by_role("checkbox")).to_be_disabled()
         expect(fourth.get_by_text("Quantity × unit price rounds to", exact=False)).to_have_count(0)
+        fifth = page.get_by_role("group", name="Item 5", exact=True)
+        expect(fifth.get_by_text("This line has an extra number", exact=False)).to_be_visible()
+        expect(fifth.get_by_label("Quantity", exact=True)).to_have_value("")
+        expect(fifth.get_by_label("Unit price", exact=True)).to_have_value("")
+        expect(fifth.get_by_label("Amount", exact=True)).to_have_value("")
+        expect(fifth.get_by_role("checkbox")).to_be_disabled()
         first.get_by_label("Amount", exact=True).fill("20.00")
         expect(first.get_by_text("Possible repeated row.", exact=False)).to_have_count(0)
         expect(first.get_by_text("Quantity × unit price rounds to", exact=False)).to_have_count(0)

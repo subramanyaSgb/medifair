@@ -98,3 +98,17 @@ test('a multi-page adjustment requires one explicit whole-bill total and the sam
   const otherPage = {...state,text:'TOTAL TAX 2.00\n\nNET PAYABLE 22.00',totalSource:'NET PAYABLE 22.00'};
   assert.deepEqual(suggest(otherPage), {});
 });
+
+test('leaves extra numeric columns for manual review instead of shifting a quantity or rate', () => {
+  const state = prepare(
+    'SAMPLE ITEM 3 10.00 12.00 30.00\n' +
+    'OTHER SAMPLE 4 7.25 29.00\n' +
+    'SAMPLE 500 MG 2 8.25 16.50\n' +
+    'NAME ENDING IN A NUMBER 500 1 10.00 10.00'
+  );
+  assert.deepEqual(state.items.map(row=>[row.description,row.quantity,row.unit_price,row.amount,row.confirmed]),
+    [['SAMPLE ITEM 3 10.00 12.00 30.00','','','',false],
+      ['OTHER SAMPLE','4','7.25','29.00',false],
+      ['SAMPLE 500 MG','2','8.25','16.50',false],
+      ['NAME ENDING IN A NUMBER 500 1 10.00 10.00','','','',false]]);
+});
