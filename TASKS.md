@@ -45,7 +45,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Offer unambiguous labeled bill-level tax, discount and rounding OCR suggestions; for multi-page bills, limit them to the source page of a unique explicitly labeled whole-bill total. An explicit choice and confirmation are required.
 - [x] Drop explicitly labeled identity rows from either OCR provider before returning text; do not log bill contents in MediFair.
 - [x] Verify selected explicit English, Kannada, Hindi and Telugu identity labels with synthetic output from both OCR adapters; preserve ordinary bill lines.
-- [x] Suppress explicitly labeled identity suffixes delimited by tabs, pipes or semicolons in both OCR adapters.
+- [x] Suppress explicitly labeled identity suffixes after tabs, pipes, semicolons or visibly aligned whitespace in both OCR adapters.
 - [x] Keep suppressed identity text out of document classification; do not use a backup reader when the result contains only labeled identity text.
 - [x] Require fresh consent before resending after an unsupported or identity-only read; preserve completed PDF pages if no edits were made.
 - [x] Verify synthetic JPEG EXIF and PNG text markers, plus the original filename, are absent from the exact consented upload.

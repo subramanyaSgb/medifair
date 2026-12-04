@@ -1,6 +1,6 @@
 [project]
 name = "medifair"
-version = "0.2.74"
+version = "0.2.75"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi==0.165.1",
