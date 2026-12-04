@@ -11,6 +11,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Review every screen at 320, 360, 390, 768, 1024 and 1440 pixels, including long names and validation errors.
 - [ ] Keyboard navigation, modal focus management, screen-reader announcements, contrast and 200% zoom verification.
 - [x] Announce arithmetic review progress, result and connection failures; retry preserves confirmed items.
+- [x] Expose the loaded version and a newer-release hint as readable text, without reloading an in-progress bill.
 - [ ] Complete loading, empty, offline and error-state coverage for all other services.
 - [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
 - [x] Document the [production UI/API boundary](docs/PRODUCTION_BOUNDARY.md) and separate sample findings from confirmed arithmetic.
