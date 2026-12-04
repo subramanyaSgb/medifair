@@ -112,3 +112,20 @@ test('leaves extra numeric columns for manual review instead of shifting a quant
       ['SAMPLE 500 MG','2','8.25','16.50',false],
       ['NAME ENDING IN A NUMBER 500 1 10.00 10.00','','','',false]]);
 });
+
+test('does not choose a legible total over another explicitly unreadable total', () => {
+  for (const raw of ['NET PAYABLE: UNREADABLE', 'GRAND TOTAL', 'TOTAL [ILLEGIBLE]',
+    'TOTAL ₹', 'GRAND TOTAL 20.000', 'TOTAL: O.00']) {
+    const state = prepare('SYNTHETIC ITEM 1 20.00 20.00\nTOTAL 20.00\n' + raw);
+    assert.equal(state.printedTotal, '', raw);
+    assert.equal(state.totalConfirmed, false, raw);
+    assert.ok(state.otherLines.some(row=>row.raw===raw), raw);
+  }
+});
+
+test('does not mistake named subtotals, tax, discounts or item counts for competing totals', () => {
+  const state = prepare('SYNTHETIC ITEM 1 20.00 20.00\nTOTAL TAX 2.00\nTOTAL DISCOUNT 1.00\n' +
+    'TOTAL ITEMS 1\nSUBTOTAL 20.00\nTOTAL (IN WORDS) TWENTY ONE\nGRAND TOTAL 21.00');
+  assert.equal(state.printedTotal, '21.00');
+  assert.equal(state.totalConfirmed, false);
+});
