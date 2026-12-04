@@ -61,6 +61,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Attach a local item crop without dragging; the reviewed JPEG remains the source and re-reading still requires separate consent.
 - [ ] Bind real extraction to editable review cards with original image crops.
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.
+- [x] Move focus to the relevant item or Add button after adding, promoting or removing an item; preserve other confirmations.
 - [x] Reject unconfirmed lines at the production bill-review API boundary.
 - [x] Show possible repeated rows without silently removing legitimate charges; resume incomplete multi-page OCR without duplicate upload of completed pages.
 - [x] Keep source page numbers for suggested and manually promoted OCR lines from unedited multi-page transcription, including after OCR retry.

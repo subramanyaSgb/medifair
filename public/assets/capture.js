@@ -753,6 +753,34 @@ class BillCapture extends React.Component {
     this.setState({lineRetry:null,sourceReturn:null,keyboardCrop:null,items:items.slice(0,100),summaryHints,otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalSourcePage:suggestion?.sourcePage||null,
       dateSourcePage:explicitDate?dateRows[0].sourcePage:null,totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''},()=>this.reviewHeading.current?.focus());
   }
+  focusItemDescription(itemId) {
+    (document.getElementById(itemId == null ? 'add-missing-item' : 'item-description-' + itemId) ||
+      this.reviewHeading.current)?.focus();
+  }
+  addReviewItem(otherIndex = null) {
+    const s = this.state;
+    const line = otherIndex == null ? null : s.otherLines[otherIndex];
+    if (s.items.length >= 100 || (otherIndex != null && !line)) return;
+    const id = this.nextItem++;
+    const raw = line?.raw || '';
+    const item = {id,raw,sourcePage:line?.sourcePage,description:raw,
+      quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''};
+    this.reviewVersion++;
+    this.setState({items:[...s.items,item],report:null,checking:false,
+      ...(line ? {otherLines:s.otherLines.filter((_,i)=>i!==otherIndex),otherLinesReviewed:false} : {})},
+      ()=>this.focusItemDescription(id));
+  }
+  removeReviewItem(id) {
+    const s = this.state, index = s.items.findIndex(item=>item.id===id);
+    if (index < 0) return;
+    this.reviewVersion++;
+    this.releasePhotoUrl(s.items[index].photoCrop);
+    if (s.lineRetry?.itemId===id) this.closeLineRetry();
+    const items = s.items.filter(item=>item.id!==id);
+    this.setState({items,keyboardCrop:s.keyboardCrop?.itemId===id?null:s.keyboardCrop,
+      report:null,checking:false,selectingItem:null,photoRect:null},
+      ()=>this.focusItemDescription((items[index] || items[index-1])?.id));
+  }
   photoPoint(event) {
     const rect = this.reviewPhoto.current.getBoundingClientRect();
     const clamp = value => Math.max(0,Math.min(1,value));
@@ -1118,7 +1146,7 @@ class BillCapture extends React.Component {
             const errorId = key=>`review-error-${item.id}-${key}`;
             const field = (key,label)=>{
               const invalidField = !itemFieldValid(key,item[key]);
-              return h('label',{key},label,h('input',{value:item[key],maxLength:key==='description'?300:undefined,
+              return h('label',{key},label,h('input',{id:key==='description'?'item-description-' + item.id:undefined,value:item[key],maxLength:key==='description'?300:undefined,
                 inputMode:key==='description'?undefined:'decimal','aria-invalid':invalidField||undefined,
                 'aria-describedby':invalidField?errorId(key):undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)}));
             };
@@ -1146,20 +1174,15 @@ class BillCapture extends React.Component {
               h('option',{value:''},'Not specified or unclear'),
               Object.entries(BILLING_UNIT_LABELS).map(([key,label])=>h('option',{key,value:key},label)))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
-            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);if(s.lineRetry?.itemId===item.id)this.closeLineRetry();this.setState({items:s.items.filter(row=>row.id!==item.id),keyboardCrop:s.keyboardCrop?.itemId===item.id?null:s.keyboardCrop,report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
+            h('button',{type:'button',onClick:()=>this.removeReviewItem(item.id)},`Remove item ${index+1}`));})),
           s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
             h('p',null,'These lines were not suggested as items. Check for missed medicines or charges; totals and headings can stay here.'),
             s.otherLines.map(({raw,sourcePage},index)=>h('div',{key:index,className:'other-line'},
               h('div',null,h('span',null,raw),sourcePage&&h('p',{className:'raw-line'},`Read from page ${sourcePage}`)),
-              h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>{
-                this.reviewVersion++;
-                this.setState({items:[...s.items,{id:this.nextItem++,raw,sourcePage,description:raw,
-                  quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],
-                  otherLines:s.otherLines.filter((_,i)=>i!==index),otherLinesReviewed:false,report:null,checking:false});
-              }},`Add line ${index+1} as item`))),
+              h('button',{type:'button',disabled:s.items.length>=100,onClick:()=>this.addReviewItem(index)},`Add line ${index+1} as item`))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.otherLinesReviewed,onChange:e=>{this.reviewVersion++;this.setState({otherLinesReviewed:e.target.checked,report:null,checking:false});}}),'I checked the other OCR lines for missed items')),
           s.otherLines.length>0 && !s.otherLinesReviewed && h('p',{className:'review-reminder'},'Open the other OCR lines and mark them reviewed before checking.'),
-          h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],report:null,checking:false});}},'Add missing item'),
+          h('div',{className:'review-actions'},h('button',{id:'add-missing-item',disabled:s.items.length>=100,onClick:()=>this.addReviewItem()},'Add missing item'),
             h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed)||!this.readyDate()||!this.validTotal()||(s.printedTotal&&!s.totalConfirmed)||!this.validAdjustments(s)||(Object.keys(this.enteredAdjustments(s)).length&&!s.adjustmentsConfirmed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
       h('p',{id:'bill-review-status',role:'status',className:'bill-review-status'},
         s.checking ? 'Checking confirmed bill amounts…' :
