@@ -153,6 +153,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Test just below, at and above the half-paise boundary for confirmed arithmetic; zeros have no sign.
 - [ ] Test reference rounding calibration, revisions, unmatched lines, Tier A suppression and legitimate repeats.
 - [ ] Synthetic golden set with ground truth and blur, skew and faded-bill variants.
+- [x] Evaluate a second itemised synthetic layout with grouped prices, fractional quantity and repeated legitimate rows.
 - [ ] Evaluate any consented private bills outside the public repository.
 - [ ] Publish measured recall, match precision, false flags, abstention, cost and latency.
 - [ ] Calibrate PRD targets against measured results.
