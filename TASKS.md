@@ -35,7 +35,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Verify production OCR retention settings and account eligibility for Zero Data Retention. Groq Chat Completions does not support a per-request `store` flag.
 - [ ] Extract bill date, state, seller type, quantities, pack, batch, expiry, MRP, rate, discount, tax and totals.
 - [x] Drop explicitly labeled identity rows from either OCR provider before returning text; do not log bill contents in MediFair.
-- [ ] Validate broader personal-data suppression for unlabeled, embedded or multilingual fields; on-device redaction remains required.
+- [x] Verify selected explicit English, Kannada, Hindi and Telugu identity labels with synthetic output from both OCR adapters; preserve ordinary bill lines.
+- [ ] Validate broader suppression of unlabeled, embedded, or poorly transcribed fields; on-device redaction remains required.
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
 - [x] Allow an optional printed date with strict calendar validation and explicit confirmation; decline to suggest it if the OCR label is generic or more than one date was read.
 - [ ] Validate the remaining full extracted field set.
