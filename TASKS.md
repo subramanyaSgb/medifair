@@ -15,6 +15,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Complete loading, empty, offline and error-state coverage for all other services.
   - Room-count review preserves confirmed inputs through offline, disconnect and unusable-response states (FR-50–55; synthetic Chromium replay).
   - An offline crop re-read does not send a request or spend the one attempt; reconnect and renew consent (FR-06/FR-12).
+  - A stalled bill arithmetic request times out without losing confirmations; manual retry only (FR-20–36).
 - [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
 - [x] Document the [production UI/API boundary](docs/PRODUCTION_BOUNDARY.md) and separate sample findings from confirmed arithmetic.
 - [ ] Implement deterministic server-side production price decisions once the verified data and rule gates are met.

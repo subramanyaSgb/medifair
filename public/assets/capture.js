@@ -923,12 +923,15 @@ class BillCapture extends React.Component {
     }
     const request = new AbortController();
     this.reviewRequest = request;
+    const timer = setTimeout(()=>request.abort(),15000);
+    const timeoutMessage = 'The bill check took too long. Your confirmed entries are still here. Check confirmed items again.';
     this.setState({checking:true,error:'',reviewError:null,pdfError:'',shareNotice:'',report:null});
     try {
       const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json().catch(() => null);
       if (revision !== this.reviewVersion) return;
-      if (response.ok && Array.isArray(report?.lines)) this.setState({report});
+      if (request.signal.aborted) this.setState({reviewError:{revision,message:timeoutMessage}});
+      else if (response.ok && Array.isArray(report?.lines)) this.setState({report});
       else {
         const hint = response.status === 422 && typeof report?.error?.message === 'string'
           ? report.error.message : 'Bill arithmetic is unavailable right now. Check confirmed items again in a moment.';
@@ -936,9 +939,11 @@ class BillCapture extends React.Component {
       }
     } catch {
       if (revision === this.reviewVersion) this.setState({reviewError:{revision,
-        message:'The connection dropped. Your confirmed entries are still here. Check confirmed items again.'}});
+        message:request.signal.aborted ? timeoutMessage :
+          'The connection dropped. Your confirmed entries are still here. Check confirmed items again.'}});
     }
     finally {
+      clearTimeout(timer);
       if (this.reviewRequest === request) this.reviewRequest = null;
       if (revision === this.reviewVersion) this.setState({checking:false});
     }
