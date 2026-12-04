@@ -228,11 +228,12 @@ ${totals}
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'',totalSourcePage:null,dateSourcePage:null, totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null,keyboardCrop:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'',totalSourcePage:null,dateSourcePage:null, totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.reviewHeading = React.createRef();
     this.reviewPageControls = React.createRef();
+    this.keyboardCropStart = React.createRef();
     this.filePicker = React.createRef();
     this.ocrInput = React.createRef();
     this.clearButton = React.createRef();
@@ -332,7 +333,7 @@ class BillCapture extends React.Component {
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
-    this.setState({pdfPreparing:false,pdfError:'',shareNotice:'',lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,sourceReturn:null,ready:false, consent:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'',totalSourcePage:null,dateSourcePage:null, totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({pdfPreparing:false,pdfError:'',shareNotice:'',lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,sourceReturn:null,ready:false, consent:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null,keyboardCrop:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'',totalSourcePage:null,dateSourcePage:null, totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (file.size > 8000000) { this.setState({error:'Choose a file no larger than 8 MB.'}); return; }
     const type = file.type.toLowerCase();
@@ -431,7 +432,7 @@ class BillCapture extends React.Component {
       for (const url of this.state.reviewUrls) this.releasePhotoUrl(url);
       this.clearItemPhotos();
     } else this.clearPhotoUrls();
-    this.setState({lineRetry:null,blackoutBounds:null,pagePreviews,reviewUrls:[],reviewIndex:0,sourceReturn:null,consent:false,text:'',pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({lineRetry:null,blackoutBounds:null,pagePreviews,reviewUrls:[],reviewIndex:0,sourceReturn:null,consent:false,text:'',pageLineStarts:null,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -520,7 +521,7 @@ class BillCapture extends React.Component {
         return;
       }
       this.clearPhotoUrls();
-      this.setState({lineRetry:null,preparedImage:image,previewUrl:this.photoUrl(image),sourceReturn:null,consent:false,text:'',pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
+      this.setState({lineRetry:null,preparedImage:image,previewUrl:this.photoUrl(image),sourceReturn:null,consent:false,text:'',pageLineStarts:null,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
     } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
   }
   readPages() {
@@ -594,7 +595,7 @@ class BillCapture extends React.Component {
     this.abortLineRetry();
     this.abortReview();
     this.clearItemPhotos();
-    this.setState({lineRetry:null,text,pageLineStarts,items:null,otherLines:[],otherLinesReviewed:false,
+    this.setState({lineRetry:null,text,pageLineStarts,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,
       summaryHints:[],tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',
       dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,
       selectingItem:null,photoRect:null,sourceReturn:null},afterEdit);
@@ -608,7 +609,7 @@ class BillCapture extends React.Component {
     if (!this.state.reviewUrls[index]) return;
     if (index === this.state.reviewIndex) { onChanged?.(); return; }
     this.photoStart = null;
-    this.setState(s=>({reviewImage:s.reviewUrls[index],reviewIndex:index,selectingItem:null,photoRect:null,photoReady:false}),onChanged);
+    this.setState(s=>({reviewImage:s.reviewUrls[index],reviewIndex:index,selectingItem:null,keyboardCrop:null,photoRect:null,photoReady:false}),onChanged);
   }
   seeSourcePage(page, sourceReturn) {
     const index = page-1;
@@ -637,7 +638,7 @@ class BillCapture extends React.Component {
       this.setState({busy:false,readPhase:'',error:message,retryable});
     };
     this.reviewVersion++; this.releasePhotoUrl(this.state.reviewImage); this.clearItemPhotos();
-    this.setState({busy:true,sourceReturn:null,readPhase:'Sending image',error:'',retryable:false,text:'',pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({busy:true,sourceReturn:null,readPhase:'Sending image',error:'',retryable:false,text:'',pageLineStarts:null,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     request.upload.onprogress = event => {
       if (active()) this.setState({readPhase:event.lengthComputable?`Sending image: ${Math.round(event.loaded/event.total*100)}%`:'Sending image'});
     };
@@ -705,7 +706,7 @@ class BillCapture extends React.Component {
     const dateRows = lines.map(({raw,sourcePage})=>({match:raw.match(DATE_ROW),sourcePage})).filter(row=>row.match);
     const explicitDate = dateRows.length === 1 && /^(?:bill|invoice)\s+date\b/i.test(dateRows[0].match[0]) ?
       normalizedPrintedDate(dateRows[0].match[1].trim()) : null;
-    this.setState({lineRetry:null,items:items.slice(0,100),summaryHints,otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalSourcePage:suggestion?.sourcePage||null,
+    this.setState({lineRetry:null,sourceReturn:null,keyboardCrop:null,items:items.slice(0,100),summaryHints,otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalSourcePage:suggestion?.sourcePage||null,
       dateSourcePage:explicitDate?dateRows[0].sourcePage:null,totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
   }
   photoPoint(event) {
@@ -728,15 +729,55 @@ class BillCapture extends React.Component {
     if (!image.naturalWidth || !image.naturalHeight || width*image.naturalWidth < 10 || height*image.naturalHeight < 10) {
       this.setState({photoRect:null,error:'Drag over a larger area of the edited photo.'}); return;
     }
+    this.attachReviewCrop(image,id,Math.floor(left*image.naturalWidth),Math.floor(top*image.naturalHeight),
+      Math.floor(width*image.naturalWidth),Math.floor(height*image.naturalHeight));
+  }
+  attachReviewCrop(image, id, left, top, width, height, afterAttach) {
     const crop = document.createElement('canvas');
-    crop.width = Math.max(1,Math.floor(width*image.naturalWidth));
-    crop.height = Math.max(1,Math.floor(height*image.naturalHeight));
-    crop.getContext('2d').drawImage(image,Math.floor(left*image.naturalWidth),Math.floor(top*image.naturalHeight),crop.width,crop.height,0,0,crop.width,crop.height);
+    crop.width = width;
+    crop.height = height;
+    crop.getContext('2d').drawImage(image,left,top,width,height,0,0,width,height);
     const photoCrop = this.photoUrl(crop.toDataURL('image/jpeg',0.85),true);
     if (this.state.lineRetry?.itemId === id) this.closeLineRetry();
     this.releasePhotoUrl(this.state.items.find(item=>item.id===id)?.photoCrop);
     this.reviewVersion++;
-    this.setState(s=>({items:s.items.map(item=>item.id===id?{...item,photoCrop,confirmed:false}:item),selectingItem:null,photoRect:null,report:null,checking:false,error:''}));
+    this.setState(s=>({items:s.items.map(item=>item.id===id?{...item,photoCrop,confirmed:false}:item),selectingItem:null,keyboardCrop:null,photoRect:null,report:null,checking:false,error:''}),afterAttach);
+  }
+  openKeyboardCrop(itemId) {
+    this.photoStart = null;
+    this.setState({selectingItem:null,photoRect:null,keyboardCrop:{itemId,bounds:['','','','']}},
+      ()=>this.keyboardCropStart.current?.focus());
+  }
+  focusKeyboardCropButton(id) { document.getElementById('keyboard-item-crop-' + id)?.focus(); }
+  keyboardArea(bounds) {
+    const valid = validBlackoutBounds(bounds);
+    const photo = this.reviewPhoto.current;
+    if (!valid || !this.state.photoReady || !photo?.naturalWidth || !photo.naturalHeight) return null;
+    const [x,y,right,bottom] = valid.map((edge,i)=>Math.floor(edge*(i%2?photo.naturalHeight:photo.naturalWidth)/100));
+    return right-x>=10 && bottom-y>=10 ? [x,y,right-x,bottom-y] : null;
+  }
+  applyKeyboardCrop(itemId) {
+    const draft = this.state.keyboardCrop;
+    if (draft?.itemId!==itemId || !this.state.items?.some(item=>item.id===itemId)) return;
+    const rect = this.keyboardArea(draft.bounds);
+    if (rect) this.attachReviewCrop(this.reviewPhoto.current,itemId,...rect,()=>this.focusKeyboardCropButton(itemId));
+  }
+  renderKeyboardCrop(h, s, itemId, index) {
+    const draft = s.keyboardCrop, open = draft?.itemId === itemId;
+    return h(React.Fragment,null,
+      h('button',{type:'button',id:'keyboard-item-crop-' + itemId,'aria-expanded':open,disabled:!s.photoReady,
+        onClick:()=>open?this.setState({keyboardCrop:null}):this.openKeyboardCrop(itemId)},
+        `Select photo area with keyboard for item ${index+1}`),
+      open && h('fieldset',{className:'blackout-fields'},
+        h('legend',null,`Keyboard photo area for item ${index+1}`),
+        s.reviewUrls.length>1 && h('p',null,`Current edited PDF page: ${s.reviewIndex+1}. Choose a different page above if needed.`),
+        h('p',null,'Enter the four edges as percentages. 0 is the top or left edge; 100 is the bottom or right edge. Choose a large enough area to attach. Nothing is sent.'),
+        h('div',{className:'blackout-edges'},['Left edge (%)','Top edge (%)','Right edge (%)','Bottom edge (%)'].map((label,i)=>
+          h('label',{key:label},label,h('input',{ref:i===0?this.keyboardCropStart:undefined,
+            type:'number',min:0,max:100,step:1,value:draft.bounds[i],
+            onChange:e=>{const bounds=draft.bounds.slice();bounds[i]=e.target.value;this.setState({keyboardCrop:{itemId,bounds}});}})))),
+        h('button',{type:'button',disabled:!this.keyboardArea(draft.bounds),onClick:()=>this.applyKeyboardCrop(itemId)},'Attach local photo area'),
+        h('button',{type:'button',onClick:()=>this.setState({keyboardCrop:null},()=>this.focusKeyboardCropButton(itemId))},'Cancel keyboard selection')));
   }
   openLineRetry(item) {
     const blob = this.cropBlobs.get(item.photoCrop);
@@ -1032,7 +1073,8 @@ class BillCapture extends React.Component {
             item.sourcePage && h('button',{type:'button',id:`review-source-item-${item.id}`,onClick:e=>this.seeSourcePage(item.sourcePage,e.currentTarget)},
               `View source page ${item.sourcePage}`),
             item.photoCrop ? h('img',{className:'item-photo-crop',src:item.photoCrop,alt:`Photo area for item ${index+1}`}) : h('p',{className:'item-photo-empty'},'Use the full photo or attach the matching area.'),
-            h('button',{type:'button',disabled:!s.photoReady,onClick:()=>{this.setState({selectingItem:item.id,photoRect:null,error:''});this.reviewPhoto.current?.scrollIntoView({block:'center'});}},`Select photo area for item ${index+1}`),
+            h('button',{type:'button',disabled:!s.photoReady,onClick:()=>{this.setState({selectingItem:item.id,keyboardCrop:null,photoRect:null,error:''});this.reviewPhoto.current?.scrollIntoView({block:'center'});}},`Select photo area for item ${index+1}`),
+            this.renderKeyboardCrop(h,s,item.id,index),
             item.photoCrop && h('button',{type:'button',disabled:this.retryUsed||!this.cropBlobs.has(item.photoCrop)||
               this.cropBlobs.get(item.photoCrop).size>1000000,onClick:()=>this.openLineRetry(item)},'Re-read this photo area'),
             this.renderLineRetry(h,item),
@@ -1044,7 +1086,7 @@ class BillCapture extends React.Component {
               h('option',{value:''},'Not specified or unclear'),
               Object.entries(BILLING_UNIT_LABELS).map(([key,label])=>h('option',{key,value:key},label)))),
             h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:item.confirmed,disabled:!this.valid(item),onChange:e=>this.updateItem(item.id,'confirmed',e.target.checked)}),'I checked this item against the photo'),
-            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);if(s.lineRetry?.itemId===item.id)this.closeLineRetry();this.setState({items:s.items.filter(row=>row.id!==item.id),report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
+            h('button',{type:'button',onClick:()=>{this.reviewVersion++;this.releasePhotoUrl(item.photoCrop);if(s.lineRetry?.itemId===item.id)this.closeLineRetry();this.setState({items:s.items.filter(row=>row.id!==item.id),keyboardCrop:s.keyboardCrop?.itemId===item.id?null:s.keyboardCrop,report:null,checking:false,selectingItem:null,photoRect:null});}},`Remove item ${index+1}`));})),
           s.otherLines.length>0 && h('details',{className:'other-lines'},h('summary',null,`${s.otherLines.length} other OCR line${s.otherLines.length===1?'':'s'} to inspect`),
             h('p',null,'These lines were not suggested as items. Check for missed medicines or charges; totals and headings can stay here.'),
             s.otherLines.map(({raw,sourcePage},index)=>h('div',{key:index,className:'other-line'},

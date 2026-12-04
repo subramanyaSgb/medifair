@@ -46,6 +46,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Replay fictional OCR amounts in CI: valid Indian and Western grouping is supported; malformed amounts and signed printed totals remain for manual review.
 - [ ] Validate the remaining full extracted field set.
 - [x] Allow one optional targeted retry per bill in the browser: show the exact cropped JPEG, require fresh consent and never replace confirmed values.
+- [x] Attach a local item crop without dragging; the reviewed JPEG remains the source and re-reading still requires separate consent.
 - [ ] Bind real extraction to editable review cards with original image crops.
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.
 - [x] Reject unconfirmed lines at the production bill-review API boundary.
