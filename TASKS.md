@@ -13,7 +13,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Announce arithmetic review progress, result and connection failures; retry preserves confirmed items.
 - [ ] Complete loading, empty, offline and error-state coverage for all other services.
 - [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
-- [ ] Decide and document the production UI/API boundary. Move production price decisions into shared server-side deterministic services.
+- [x] Document the [production UI/API boundary](docs/PRODUCTION_BOUNDARY.md) and separate sample findings from confirmed arithmetic.
+- [ ] Implement deterministic server-side production price decisions once the verified data and rule gates are met.
 - [ ] Retire the older classic UI after production parity is verified.
 
 ## Capture and consent · FR-01–06
