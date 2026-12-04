@@ -1,3 +1,9 @@
+function validBlackoutBounds(values) {
+  if (!values || !values.every(value=>/^[0-9]{1,3}$/.test(value))) return null;
+  const bounds = values.map(Number);
+  return bounds.every(value=>value<=100) && bounds[0]<bounds[2] && bounds[1]<bounds[3] ? bounds : null;
+}
+
 const PRINTED_ADJUSTMENT_LABELS = {
   discount:'Discount', tax:'Tax', other_charges:'Other charges', rounding:'Rounding',
 };
@@ -180,7 +186,7 @@ ${totals}
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {ready:false, consent:false, busy:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
+    this.state = {ready:false, consent:false, busy:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.filePicker = React.createRef();
@@ -188,6 +194,7 @@ class BillCapture extends React.Component {
     this.clearDialog = React.createRef();
     this.keepButton = React.createRef();
     this.reviewRequest = null;
+    this.blackoutButton = React.createRef();
     this.pdfJob = null;
     this.photoUrls = new Set();
     this.cropBlobs = new Map();
@@ -251,14 +258,14 @@ class BillCapture extends React.Component {
     this.copyCanvas(canvas,this.pages[s.pageIndex]);
     this.copyCanvas(this.pages[index],canvas);
     this.start = null;
-    this.setState({pageIndex:index,cropMode:false,cropRect:null});
+    this.setState({pageIndex:index,cropMode:false,cropRect:null,blackoutBounds:null});
   }
   rejectDocument() {
     this.clearPageCanvases();
     const canvas = this.canvas.current;
     if (canvas) canvas.width = canvas.height = 0;
     this.invalidateImage();
-    this.setState({ready:false,pageIndex:0,pagePreviews:[],cropMode:false,cropRect:null,
+    this.setState({ready:false,pageIndex:0,pagePreviews:[],cropMode:false,cropRect:null,blackoutBounds:null,
       error:'Prescriptions and other documents are not supported. Choose an itemised pharmacy or hospital bill, not a handwritten prescription.'});
   }
   async choose(event, allowPdf = true) {
@@ -278,7 +285,7 @@ class BillCapture extends React.Component {
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
-    this.setState({pdfPreparing:false,pdfError:'',shareNotice:'',lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,ready:false, consent:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({pdfPreparing:false,pdfError:'',shareNotice:'',lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,ready:false, consent:false, text:'', pageLineStarts:null, error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,blackoutBounds:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (file.size > 8000000) { this.setState({error:'Choose a file no larger than 8 MB.'}); return; }
     const type = file.type.toLowerCase();
@@ -376,7 +383,7 @@ class BillCapture extends React.Component {
       for (const url of this.state.reviewUrls) this.releasePhotoUrl(url);
       this.clearItemPhotos();
     } else this.clearPhotoUrls();
-    this.setState({lineRetry:null,pagePreviews,reviewUrls:[],reviewIndex:0,consent:false,text:'',pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({lineRetry:null,blackoutBounds:null,pagePreviews,reviewUrls:[],reviewIndex:0,consent:false,text:'',pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,busy:false,error:'',retryable:false,readPhase:'',preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
   }
   rotate() {
     const canvas = this.canvas.current;
@@ -406,7 +413,7 @@ class BillCapture extends React.Component {
     copy.getContext('2d').drawImage(source,left,top,width,height,0,0,width,height);
     source.width=width; source.height=height;
     source.getContext('2d').drawImage(copy,0,0);
-    this.setState({cropMode:false,cropRect:null});
+    this.setState({cropMode:false,cropRect:null,blackoutBounds:null});
     this.invalidateImage();
   }
   point(event) {
@@ -420,6 +427,35 @@ class BillCapture extends React.Component {
     const ctx = c.getContext('2d'); ctx.fillStyle = '#000';
     ctx.fillRect(Math.min(this.start[0],end[0]),Math.min(this.start[1],end[1]),Math.max(8,Math.abs(end[0]-this.start[0])),Math.max(8,Math.abs(end[1]-this.start[1])));
     this.start = null; this.invalidateImage();
+  }
+  keyboardBlackout() {
+    if (!this.state.ready || this.state.busy || this.state.cropMode) return;
+    const bounds = validBlackoutBounds(this.state.blackoutBounds);
+    if (!bounds) return;
+    const [left,top,right,bottom] = bounds;
+    const c = this.canvas.current;
+    const x = Math.floor(c.width * left / 100), y = Math.floor(c.height * top / 100);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(x,y,Math.ceil(c.width * right / 100)-x,Math.ceil(c.height * bottom / 100)-y);
+    this.invalidateImage();
+    this.setState({blackoutBounds:null,error:'Area blacked out. Preview the edited image again before agreeing to send.'},
+      ()=>this.blackoutButton.current?.focus());
+  }
+  renderKeyboardBlackout(h, s) {
+    if (!s.ready || s.cropMode) return null;
+    const bounds = s.blackoutBounds;
+    return h('div',{className:'keyboard-blackout'},
+      h('button',{type:'button',ref:this.blackoutButton,'aria-expanded':!!bounds,disabled:s.busy,
+        onClick:()=>this.setState({blackoutBounds:bounds?null:['','','','']})},'Black out an area with the keyboard'),
+      bounds && h('fieldset',{className:'blackout-fields',disabled:s.busy},
+        h('legend',null,'Blackout area'),
+        h('p',null,'Set the four edges as percentages of the image. 0 is the top or left edge; 100 is the bottom or right edge. Check the outlined area before applying.'),
+        h('div',{className:'blackout-edges'},['Left edge (%)','Top edge (%)','Right edge (%)','Bottom edge (%)'].map((label,index)=>
+          h('label',{key:label},label,h('input',{type:'number',min:0,max:100,step:1,value:bounds[index],
+            onChange:e=>{const next=bounds.slice();next[index]=e.target.value;this.setState({blackoutBounds:next});}})))),
+        h('button',{type:'button',disabled:s.busy||!validBlackoutBounds(bounds),
+          onClick:()=>this.keyboardBlackout()},'Apply blackout')));
   }
   preview() {
     if (!this.state.ready || this.state.busy) return;
@@ -967,11 +1003,15 @@ class BillCapture extends React.Component {
             s.pagePreviews.map((_,index)=>h('button',{type:'button',key:index,'aria-pressed':s.pageIndex===index,
               disabled:s.busy,onClick:()=>this.changePage(index)},`Page ${index+1}`))),
           multi && h('p',null,`Editing page ${s.pageIndex+1} of ${s.pagePreviews.length}. Redact and preview each page before sending.`),
-          s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
+          s.ready && h('div',{className:'capture-tools'},h('button',{type:'button',disabled:s.busy,onClick:()=>this.rotate()},'Rotate right'),h('button',{type:'button',disabled:s.busy,onClick:()=>this.setState({cropMode:!s.cropMode,cropRect:null,blackoutBounds:null,error:''})},s.cropMode?'Cancel crop':'Crop photo')),
+          this.renderKeyboardBlackout(h,s),
           s.cropMode && h('p',{role:'status'},'Drag across the photo to select the area to keep.'),
           h('div',{className:'capture-canvas-wrap',hidden:!s.ready},
             h('canvas',{ref:this.canvas,'aria-label':s.cropMode?'Bill preview. Drag to crop.':'Bill preview. Drag to black out personal details.',onPointerDown:e=>{if(!s.busy){this.start=this.point(e);e.currentTarget.setPointerCapture(e.pointerId);}},onPointerMove:e=>{if(s.cropMode&&this.start){const end=this.point(e), c=this.canvas.current, left=Math.min(this.start[0],end[0]), top=Math.min(this.start[1],end[1]);this.setState({cropRect:{left:(left/c.width*100)+'%',top:(top/c.height*100)+'%',width:(Math.abs(end[0]-this.start[0])/c.width*100)+'%',height:(Math.abs(end[1]-this.start[1])/c.height*100)+'%'}});}},onPointerUp:e=>this.redact(e),onPointerCancel:()=>{this.start=null;this.setState({cropRect:null});}}),
-            s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true})),
+            s.cropMode&&s.cropRect&&h('div',{className:'crop-outline',style:s.cropRect,'aria-hidden':true}),
+            !s.cropMode&&validBlackoutBounds(s.blackoutBounds)&&h('div',{className:'crop-outline', 'aria-hidden':true,
+              style:{left:s.blackoutBounds[0]+'%',top:s.blackoutBounds[1]+'%',
+                width:(s.blackoutBounds[2]-s.blackoutBounds[0])+'%',height:(s.blackoutBounds[3]-s.blackoutBounds[1])+'%'}})),
           s.ready && h('button',{type:'button',disabled:s.busy,onClick:()=>this.rejectDocument()},'This is a prescription or not an itemised bill'),
           s.ready && h('p',null,'To undo redactions, choose the original file again. You can also redact it with your device’s photo editor before selecting it.')),
         h('aside',null,h('h2',null,'Review before sending'),

@@ -87,3 +87,9 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .upload-status button { max-width: 100%; min-height: 44px; border: 1px solid #0E5E50; border-radius: 8px; background: #fff; color: #0E5E50; padding: 4px 10px; font: inherit; cursor: pointer; }
 .upload-status button[aria-disabled="true"] { cursor: wait; }
 .upload-status button:focus-visible { outline: 2px solid #0E5E50; outline-offset: 3px; }
+
+.keyboard-blackout { margin: 8px 0; }
+.blackout-fields { min-width: 0; border: 1px solid #C9CFC8; border-radius: 12px; margin: 8px 0; }
+.blackout-edges { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px 10px; margin-bottom: 8px; }
+.blackout-edges label { min-width: 0; overflow-wrap: anywhere; }
+.blackout-edges input { box-sizing: border-box; display: block; width: 100%; min-height: 44px; font: inherit; }
