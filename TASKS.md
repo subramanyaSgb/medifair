@@ -40,7 +40,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Validate broader suppression of unlabeled, embedded, or poorly transcribed fields; on-device redaction remains required.
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
 - [x] Allow an optional printed date with strict calendar validation and explicit confirmation; decline to suggest it if the OCR label is generic or more than one date was read.
-- [x] Replay fictional OCR amounts in CI: valid Indian and Western grouping is supported; malformed amounts remain for manual review.
+- [x] Replay fictional OCR amounts in CI: valid Indian and Western grouping is supported; malformed amounts and signed printed totals remain for manual review.
 - [ ] Validate the remaining full extracted field set.
 - [x] Allow one optional targeted retry per bill in the browser: show the exact cropped JPEG, require fresh consent and never replace confirmed values.
 - [ ] Bind real extraction to editable review cards with original image crops.

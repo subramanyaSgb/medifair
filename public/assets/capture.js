@@ -3,7 +3,8 @@ const PRINTED_ADJUSTMENT_LABELS = {
 };
 
 const BILLING_UNIT_LABELS = Object.freeze({individual:"Individual unit", pack:"Pack", other:"Other printed unit"});
-const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\s*[:\-]?\s*(?:₹|Rs\.?\s*)?([\d,]+(?:\.\d{1,2})?)$/i;
+// Keep signed and parenthesized amounts in the candidate count, but never suggest them.
+const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–—(\-]\s*)?(?:(?:₹|Rs\.?)\s*)?(?:[+−–—(\-]\s*)?[\d,]+(?:\.\d{1,2})?\s*\)?)$/i;
 const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
 const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
 
@@ -569,7 +570,10 @@ class BillCapture extends React.Component {
     const items = [], otherLines = [], totalCandidates = [];
     for (const {raw,sourcePage} of lines) {
       const totalMatch = raw.match(TOTAL_ROW);
-      if (totalMatch) totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(totalMatch[1]) || ''});
+      if (totalMatch) {
+        const printed = totalMatch[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim();
+        totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(printed) || ''});
+      }
       if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
