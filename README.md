@@ -12,7 +12,9 @@ The returned OCR text filters certain explicitly labeled identity rows in Englis
 
 Open **Try a sample** and select **Hospital bill**. Review the original line text, edit any fields and confirm each line. **Check prices** opens a report with filters for price discrepancies, missing details and illustrative savings. Expand a finding to inspect its basis, then choose **Write letter** to edit, copy, share or print the clarification request.
 
-The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** accepts a JPEG or PNG from the file picker or the mobile camera and lets you black out personal details locally. The file picker also accepts a single-page PDF under 8 MB and renders it on the device before review. Multi-page, protected, unreadable and HEIC files are rejected with instructions; no page is silently omitted. You must preview the re-encoded JPEG before you can consent and send it to Groq; if Groq fails or is not configured, OCR.space reads those same pixels when its server-side key is available. Rotate, crop and redaction edits clear the preview and consent. The upload shows progress when the browser provides it; you can cancel a reading or retry a failed request with the inspected image. Review the extracted text, choose **Prepare bill items**, then compare each suggested item with the exact submitted photo. You can attach a photo area to an item, correct the fields, promote an unsuggested OCR line, or add a missed item. Every item needs confirmation before arithmetic runs; changing a field or photo area clears that confirmation. A single clearly labeled printed total can be suggested and compared with the item sum after separate confirmation. The arithmetic report compares quantity times unit price with the entered amount; it does not infer discounts, taxes or pack conversions. **Find a Kendra** takes a six-digit PIN and opens PMBI?s official live locator; MediFair does not yet show store records inside the app. Product references, prices and locations in this milestone are synthetic.
+The other samples cover a monthly pharmacy purchase and a clean bill. **Check my bill** accepts JPEG, PNG, up to five PDF pages, and still HEIC/HEIF when the browser can decode it natively, within the 8 MB file limit. Convert unsupported HEIC to JPEG or PNG locally. Protected, unreadable or oversized files are refused. The browser renders and redacts each page locally and asks you to inspect each exact outgoing JPEG and consent before OCR. The edited images, not the original files, go to Groq or its OCR.space backup. If a multi-page read fails, retry from the first unread page.
+
+Choose **Prepare bill items** after OCR. Compare every suggested item with the submitted image, correct it or add a missed row, and confirm the result. On a multi-page PDF, a suggested item with a known source can take you to that page. A clearly labelled total or optional bill-level adjustments are used only after you confirm them. The arithmetic report does not infer taxes, discounts, pack conversions, or an overcharge. It can be saved on your device without sharing the bill photo or raw OCR text. **Find a Kendra** takes a six-digit PIN and opens PMBI's official locator separately; MediFair does not import its store records.
 
 The [full completion checklist](TASKS.md) tracks the remaining production work and release criteria.
 
@@ -39,7 +41,7 @@ Open the [local bill checker](http://127.0.0.1:8000) and choose **Try a sample**
 
 The mobile interface keeps the working bill in browser memory. It computes findings from confirmed lines using the sample rules and reference data supplied with the design. Editing a line resets its confirmation. The findings screen breaks down each comparison and its caveats. **Clear bill** discards the working copy. [Sample rules](public/assets/medifair.js)
 
-The earlier FastAPI implementation remains available through its versioned endpoints and the local classic interface at `/classic`. [Application routes](app/main.py)
+The earlier FastAPI implementation remains available through its versioned endpoints and the local classic interface at `/classic`. [Application routes](app/main.py) · [Browser and API responsibilities](docs/PRODUCTION_BOUNDARY.md)
 
 ## Verify the workflow
 
@@ -50,6 +52,7 @@ python -m pip install -r requirements-dev.txt
 python -m playwright install chromium
 python -m ruff check .
 python -m pytest
+node --test tests/*.cjs tests/*.mjs
 ```
 
 The API tests cover confirmation gates, decimal arithmetic, invalid amounts, missing OCR configuration, unmatched sample medicines and letter generation. Upload browser coverage checks that edits invalidate confirmations and reports, with phone and desktop layouts. The browser test exercises the flow at 360 × 800, including editing an amount, confirming it again, downloading the edited letter and clearing the bill. [API tests](tests/test_samples.py) · [Browser test](tests/test_browser.py)
