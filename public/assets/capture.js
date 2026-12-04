@@ -268,6 +268,20 @@ ${totals}
 }
 
 /* Bill images exist only in this mounted screen. Only canvas pixels are uploaded. */
+// This same-origin probe carries no bill data and only checks the deployment
+// pause, not reader uptime. The extraction endpoint still enforces the real gate.
+async function captureUploadPause(controller) {
+  const timer = setTimeout(()=>controller.abort(), 2500);
+  try {
+    const response = await fetch('/healthz', {cache:'no-store',signal:controller.signal});
+    const status = response.ok ? await response.json() : null;
+    if (status?.status!=='ok' || typeof status.uploads_disabled!=='boolean' ||
+        typeof status.uploads_enabled!=='boolean' || (status.uploads_disabled && status.uploads_enabled)) return null;
+    return status.uploads_disabled;
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
 class BillCapture extends React.Component {
   constructor(props) {
     super(props);
@@ -572,6 +586,34 @@ class BillCapture extends React.Component {
     this.setState({busy:false,readPhase:'',error:message+' Reconnect, review the preview and agree again.',
       retryable:true,consent:false});
   }
+  cancelReading() {
+    const pending = this.request;
+    if (!(pending instanceof AbortController)) { pending?.abort(); return; }
+    this.requestToken++;
+    this.request = null;
+    pending.abort();
+    this.setState({busy:false,readPhase:'',retryable:true,consent:false,
+      error:'Reading stopped before the next image was sent. Earlier uploads may already have reached the reader.'});
+  }
+  async checkBeforeImage(token, imageLabel) {
+    const pending = new AbortController();
+    this.request = pending;
+    this.setState({busy:true,readPhase:'Checking upload status…',error:'',retryable:false});
+    const paused = await captureUploadPause(pending);
+    if (this.request !== pending || token !== this.requestToken) return false;
+    this.request = null;
+    if (navigator.onLine === false) {
+      this.pauseReadingOffline(`You’re offline. ${imageLabel} was not sent.`);
+      return false;
+    }
+    if (paused !== false) {
+      const notice = paused ? 'Uploads are paused.' : 'Could not check whether uploads are paused.';
+      this.setState({busy:false,readPhase:'',error:`${notice} ${imageLabel} was not sent. Review the preview and agree again to retry.`,
+        retryable:true,consent:false});
+      return false;
+    }
+    return true;
+  }
   readPages() {
     const s = this.state;
     if (!s.consent || s.busy || !s.pagePreviews.every(Boolean)) return;
@@ -579,7 +621,7 @@ class BillCapture extends React.Component {
     const token = ++this.requestToken;
     const active = () => token === this.requestToken;
     const completed = this.completedReads;
-    const send = index => {
+    const send = async index => {
       if (!active()) return;
       if (index === previews.length) {
         const parts = completed.map(result=>result.text);
@@ -602,6 +644,7 @@ class BillCapture extends React.Component {
         this.pauseReadingOffline(`You’re offline. Page ${index+1} was not sent.`);
         return;
       }
+      if (!await this.checkBeforeImage(token, `Page ${index+1}`) || !active()) return;
       const request = this.request = new XMLHttpRequest();
       const fail = (message,retryable=true,renewConsent=false) => {
         if (!active()) return;
@@ -626,7 +669,8 @@ class BillCapture extends React.Component {
         if (request.status < 200 || request.status >= 300) {
           fail(result?.error?.message || 'Could not read this page.',
             request.status >= 500 || request.status === 429 || request.status === 408,
-            request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code));
+            (request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code)) ||
+            result?.error?.code==='uploads_disabled');
           return;
         }
         if (typeof result?.text !== 'string' || !result.text.trim() || result.text.length > 30000) {
@@ -680,7 +724,7 @@ class BillCapture extends React.Component {
       (document.getElementById(sourceReturn) || this.reviewHeading.current)?.focus();
     });
   }
-  read() {
+  async read() {
     if (this.pages.length) { this.readPages(); return; }
     if (!this.state.ready || !this.state.preparedImage || !this.state.consent || this.state.busy) return;
     if (navigator.onLine === false) {
@@ -688,7 +732,9 @@ class BillCapture extends React.Component {
       return;
     }
     const image = this.state.preparedImage;
-    const request = new XMLHttpRequest(), token = ++this.requestToken;
+    const token = ++this.requestToken;
+    if (!await this.checkBeforeImage(token, 'This image') || token !== this.requestToken) return;
+    const request = new XMLHttpRequest();
     this.request = request;
     const active = () => token === this.requestToken && this.request === request;
     const fail = (message,retryable=true,renewConsent=false) => {
@@ -711,7 +757,8 @@ class BillCapture extends React.Component {
       if (request.status < 200 || request.status >= 300) {
         fail(result?.error?.message || 'Could not read this bill. Try again.',
           request.status >= 500 || request.status === 429 || request.status === 408,
-          request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code));
+          (request.status===422 && OCR_REQUIRES_RENEWED_CONSENT.has(result?.error?.code)) ||
+            result?.error?.code==='uploads_disabled');
         return;
       }
       if (!result || typeof result.text !== 'string' || !result.text.trim() || result.text.length > 30000) {
@@ -877,6 +924,7 @@ class BillCapture extends React.Component {
   openLineRetry(item) {
     const blob = this.cropBlobs.get(item.photoCrop);
     if (this.retryUsed || !blob || blob.size > 1000000) return;
+    this.abortLineRetry(); // Replacing a preview cancels its pending readiness check.
     this.setState({lineRetry:{itemId:item.id,url:item.photoCrop,consent:false,status:'preview',text:''}},
       ()=>document.getElementById('crop-retry-consent-' + item.id)?.focus());
   }
@@ -891,9 +939,23 @@ class BillCapture extends React.Component {
   }
   async readLineRetry() {
     const retry = this.state.lineRetry, blob = retry && this.cropBlobs.get(retry.url);
-    if (!blob || !retry.consent || retry.status !== 'preview' || this.retryUsed) return;
+    if (!blob || !retry.consent || retry.status !== 'preview' || this.retryUsed || this.retryRequest) return;
     if (navigator.onLine === false) {
       this.setState({lineRetry:{...retry,consent:false,offline:true}},
+        ()=>document.getElementById('crop-retry-consent-' + retry.itemId)?.focus());
+      return;
+    }
+    const preflight = new AbortController();
+    this.retryRequest = preflight;
+    this.setState({lineRetry:{...retry,status:'checking',consent:false,offline:false,pauseNotice:''}},
+      ()=>document.getElementById('crop-retry-close-' + retry.itemId)?.focus());
+    const paused = await captureUploadPause(preflight);
+    if (this.retryRequest !== preflight) return;
+    const offline = navigator.onLine === false;
+    if (paused !== false || offline) {
+      this.retryRequest = null;
+      const pauseNotice = paused ? 'Uploads are paused.' : 'Could not check whether uploads are paused.';
+      this.setState({lineRetry:{...retry,consent:false,offline,pauseNotice}},
         ()=>document.getElementById('crop-retry-consent-' + retry.itemId)?.focus());
       return;
     }
@@ -901,8 +963,7 @@ class BillCapture extends React.Component {
     const controller = new AbortController();
     this.retryRequest = controller;
     const timer = setTimeout(()=>controller.abort(),35000);
-    this.setState({lineRetry:{...retry,status:'reading',consent:false,offline:false}},
-      ()=>document.getElementById('crop-retry-close-' + retry.itemId)?.focus());
+    this.setState({lineRetry:{...retry,status:'reading',consent:false,offline:false,pauseNotice:''}});
     try {
       // Encode the very Blob used by the visible JPEG preview, not the whole page.
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -927,13 +988,15 @@ class BillCapture extends React.Component {
   renderLineRetry(h,item) {
     const retry = this.state.lineRetry;
     if (!retry || item.id !== retry.itemId) return null;
-    const announcement = retry.status==='reading'
+    const announcement = retry.status==='checking' ? 'Checking upload status. This crop has not been sent.'
+      : retry.status==='reading'
       ? 'Re-reading this crop. Canceling may not stop a provider that already received it.'
       : retry.status==='failed'
         ? 'The crop could not be read again. Compare the line with the bill and enter the values manually.'
         : retry.status==='done'
           ? 'Re-read suggestion is ready. No item values were changed.'
-          : retry.offline ? 'You’re offline. This crop was not sent. Reconnect, review the crop and confirm again.' : '';
+          : retry.offline ? 'You’re offline. This crop was not sent. Reconnect, review the crop and confirm again.'
+          : retry.pauseNotice ? retry.pauseNotice+' This crop was not sent. Review the crop and confirm again to retry.' : '';
     return h('div',{className:'outgoing-preview'},
       retry.status==='preview' && h(React.Fragment,null,
         h('img',{src:retry.url,alt:'Exact JPEG crop for re-reading'}),
@@ -946,7 +1009,7 @@ class BillCapture extends React.Component {
       retry.status==='done' && h(React.Fragment,null,
         h('p',null,'Re-read suggestion. Compare it with the bill and edit the fields yourself; nothing was changed.'),
         h('pre',{className:'retry-result'},retry.text)),
-      h('button',{id:'crop-retry-close-' + item.id,type:'button',onClick:()=>this.closeLineRetry()},retry.status==='reading'?'Cancel crop re-reading':'Close re-read'));
+      h('button',{id:'crop-retry-close-' + item.id,type:'button',onClick:()=>this.closeLineRetry()},['checking','reading'].includes(retry.status)?'Cancel crop re-reading':'Close re-read'));
   }
   updateItem(id, key, value) {
     this.reviewVersion++;
@@ -1307,7 +1370,7 @@ class BillCapture extends React.Component {
             h('figure',{key:index},h('img',{src:entry.url,alt:`Exact image for page ${index+1}`}),h('figcaption',null,`Page ${index+1}`)))),
           h('label',{className:'capture-consent'},h('input',{type:'checkbox',checked:s.consent,disabled:!previewReady||s.busy,onChange:e=>this.setState({consent:e.target.checked})}),'I checked every exact image, hid personal details, and agree to send these itemised bill images (not a prescription) to Groq or OCR.space for text reading.'),
           h('button',{className:'capture-primary',disabled:!previewReady||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
-          s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
+          s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.cancelReading()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
           (s.text || this.originalPdfRead) && h('div',null,h('h2',null,'Check the extracted text'),
             h('textarea',{ref:this.ocrInput,'aria-label':'Extracted bill text',value:s.text,

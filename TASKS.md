@@ -162,6 +162,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Secrets confined to deployment configuration and secret scanning enabled.
 - [ ] Validate origin policy, security headers, MIME handling and prompt-injection defenses.
 - [ ] Verify Vercel payload, timeout, memory and regional constraints for the real extraction pipeline.
+- [x] Before sending each consented image, check for an explicit upload pause without sending bill data; keep previews and require fresh consent if paused or the check fails.
 - [x] Show configured upload status and check failures on Sources; never imply provider uptime.
 - [x] Clear stale upload status when Sources goes offline; reconnecting still requires a fresh manual check.
 - [ ] Health reporting for source freshness, disabled rules and upstream availability.

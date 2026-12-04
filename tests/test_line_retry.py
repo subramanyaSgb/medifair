@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 from test_browser import base_url  # noqa: F401
 
 
-def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):  # noqa: F811
+def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url, monkeypatch):  # noqa: F811
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
         page = browser.new_page(viewport={"width": 390, "height": 900})
@@ -78,6 +78,16 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
         assert len(sent) == 1
 
         page.context.set_offline(False)
+        monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "1")
+        consent.check()
+        retry.click()
+        expect(page.get_by_text("Uploads are paused. This crop was not sent.", exact=False)).to_be_visible()
+        expect(consent).not_to_be_checked()
+        expect(consent).to_be_focused()
+        expect(retry).to_be_disabled()
+        assert len(sent) == 1
+
+        monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "0")
         consent.check()
         retry.click()
         expect(page.get_by_text("NEW OCR TEXT 1 3.00 3.00", exact=True)).to_be_visible()

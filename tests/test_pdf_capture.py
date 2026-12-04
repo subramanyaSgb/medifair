@@ -470,8 +470,9 @@ def test_privacy_rejection_renews_consent_and_resumes_pdf(base_url, multi_page):
         browser.close()
 
 
-@pytest.mark.parametrize("kind", ["photo", "pdf", "interrupted-pdf"])
-def test_known_offline_read_stays_local_and_requires_fresh_consent(base_url, kind):  # noqa: F811
+@pytest.mark.parametrize("kind", ["photo", "pdf", "interrupted-pdf", "paused-pdf"])
+def test_offline_or_paused_read_requires_fresh_consent(base_url, kind, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "0")
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
         page = browser.new_page(viewport={"width": 360, "height": 800})
@@ -481,6 +482,8 @@ def test_known_offline_read_stays_local_and_requires_fresh_consent(base_url, kin
             sent.append(route.request.post_data_json)
             if kind == "interrupted-pdf" and len(sent) == 1:
                 page.context.set_offline(True)
+            if kind == "paused-pdf" and len(sent) == 1:
+                monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "1")
             route.fulfill(json={"text": f"SYNTHETIC ITEM {len(sent)} 1 2.00 2.00"})
 
         page.route("**/api/v1/extractions", reader)
@@ -504,16 +507,18 @@ def test_known_offline_read_stays_local_and_requires_fresh_consent(base_url, kin
 
         consent = page.get_by_role("checkbox")
         read = page.get_by_role("button", name="Read redacted bill")
-        if kind != "interrupted-pdf":
+        if kind in ("photo", "pdf"):
             page.context.set_offline(True)
         consent.check()
         read.click()
-        expect(page.get_by_role("status").first).to_contain_text("You’re offline.")
+        notice = "Uploads are paused. Page 2 was not sent." if kind == "paused-pdf" else "You’re offline."
+        expect(page.get_by_role("status").first).to_contain_text(notice)
         expect(consent).not_to_be_checked()
         retry = page.get_by_role("button", name="Retry reading")
         expect(retry).to_be_disabled()
-        assert len(sent) == (1 if kind == "interrupted-pdf" else 0)
+        assert len(sent) == (1 if kind in ("interrupted-pdf", "paused-pdf") else 0)
         page.context.set_offline(False)
+        monkeypatch.setenv("MEDIFAIR_UPLOADS_DISABLED", "0")
         expect(retry).to_be_disabled()
         consent.check()
         retry.click()
