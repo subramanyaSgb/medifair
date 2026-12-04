@@ -281,3 +281,28 @@ def test_providers_drop_explicit_identity_lines_without_removing_charges(provide
     assert response.json()["text"] == (
         "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\nTOTAL 30.00"
     )
+
+
+def test_line_retry_mode_is_explicit_and_still_requires_consent(monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.setenv("GROQ_API_KEY", "test-only")
+    seen = []
+
+    def model(image, key, mode):
+        seen.append((image, mode))
+        return {"choices": [{"finish_reason": "stop", "message": {
+            "content": '{"document_type":"bill","text":"BILL LINE 1 4.00 4.00"}'
+        }}]}
+
+    monkeypatch.setattr(extraction, "call_provider", model)
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    payload = {"image": image, "consent": False, "mode": "line_retry"}
+    assert client.post("/api/v1/extractions", json=payload).status_code == 422
+    invalid = client.post("/api/v1/extractions", json={**payload, "consent": True, "mode": "other"})
+    assert invalid.status_code == 422
+    assert not seen
+    response = client.post("/api/v1/extractions", json={**payload, "consent": True})
+    assert response.status_code == 200
+    assert response.json()["requires_review"]
+    assert seen == [(image, "line_retry")]

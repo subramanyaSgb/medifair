@@ -67,3 +67,4 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .capture-tools button[aria-pressed="true"]{outline:2px solid #126859;outline-offset:1px}
 .outgoing-pages figure{margin:0 0 1rem}
 .outgoing-pages img{max-height:none;height:auto}
+.retry-result{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}

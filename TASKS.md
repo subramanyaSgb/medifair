@@ -39,7 +39,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
 - [x] Allow an optional printed date with strict calendar validation and explicit confirmation; decline to suggest it if the OCR label is generic or more than one date was read.
 - [ ] Validate the remaining full extracted field set.
-- [ ] One targeted retry for unreadable or inconsistent fields.
+- [x] Allow one optional targeted retry per bill in the browser: show the exact cropped JPEG, require fresh consent and never replace confirmed values.
 - [ ] Bind real extraction to editable review cards with original image crops.
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.
 - [x] Reject unconfirmed lines at the production bill-review API boundary.

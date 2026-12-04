@@ -72,8 +72,15 @@ def failure(code, message, status):
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status)
 
 
-def call_provider(image, key):
+def call_provider(image, key, mode="bill"):
     """Ask the vision model to transcribe only; downstream review is mandatory."""
+    request_text = "Read the bill item rows in this edited image."
+    if mode == "line_retry":
+        request_text = (
+            "This crop was selected from a previously read bill. Read only visibly printed line items. "
+            "A single identifiable bill row without header or total counts as a bill. "
+            "Do not infer missing fields."
+        )
     payload = {
         "model": "qwen/qwen3.8-27b",
         "messages": [
@@ -99,7 +106,7 @@ def call_provider(image, key):
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Read the bill item rows in this edited image."},
+                    {"type": "text", "text": request_text},
                     {"type": "image_url", "image_url": {"url": image}},
                 ],
             },
@@ -230,6 +237,9 @@ async def extract(request: APIRequest):
         payload = json.loads(body)
         if not isinstance(payload, dict) or payload.get("consent") is not True:
             raise ValueError("Consent required")
+        mode = payload.get("mode", "bill")
+        if mode not in ("bill", "line_retry"):
+            return failure("invalid_read_mode", "Choose a supported bill-reading mode.", 422)
         image = payload["image"]
         prefix, encoded = image.split(",", 1)
         if prefix not in {"data:image/jpeg;base64", "data:image/png;base64"}:
@@ -249,16 +259,17 @@ async def extract(request: APIRequest):
         response.headers["Retry-After"] = "3"
         return response
     try:
-        return await read_bill_image(image, groq_key, backup_key)
+        return await read_bill_image(image, groq_key, backup_key, mode)
     finally:
         ocr_slots.release()
 
 
-async def read_bill_image(image, groq_key, backup_key):
+async def read_bill_image(image, groq_key, backup_key, mode="bill"):
     groq_failure = None
     if groq_key:
         try:
-            text = groq_text(await run_in_threadpool(call_provider, image, groq_key))
+            args = (image, groq_key) if mode == "bill" else (image, groq_key, mode)
+            text = groq_text(await run_in_threadpool(call_provider, *args))
             if text:
                 return {"text": text, "requires_review": True, "provider": "Groq"}
             groq_failure = failure("no_text", "No text was found. Try a clearer photo.", 422)
