@@ -45,6 +45,20 @@ function lineReview(item) {
 }
 
 /* This portable report is built entirely on the device, without photos or raw OCR. */
+function arithmeticStatus(difference) {
+  if (typeof difference !== 'string' || !/^-?\d+\.\d{2}$/.test(difference))
+    return {kind:'unavailable', icon:'–', label:'Not compared'};
+  return Number(difference) === 0 ?
+    {kind:'match', icon:'✓', label:'No arithmetic difference'} :
+    {kind:'review', icon:'!', label:'Difference to review'};
+}
+
+function arithmeticBadge(h, difference) {
+  const status = arithmeticStatus(difference);
+  return h('span',{className:'arithmetic-badge arithmetic-badge-' + status.kind},
+    h('span',{'aria-hidden':true},status.icon),h('span',null,status.label));
+}
+
 function formatBillClarification(report) {
   if (report?.source !== 'User-confirmed bill entries') return null;
   const money = value => typeof value === 'string' && /^-?\d+\.\d{2}$/.test(value);
@@ -840,9 +854,12 @@ class BillCapture extends React.Component {
           s.report ? 'Bill arithmetic is ready below.' : ''),
       s.report && h('section',{className:'review-results'},h('h2',null,'Bill arithmetic'),h('p',null,`Source: ${s.report.source} \u00b7 Checked ${s.report.checked_on}`),
         s.report.bill_date && h('p',null,`Confirmed bill date: ${s.report.bill_date}`),
-        h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),
+        h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),arithmeticBadge(h,line.difference),
           Object.hasOwn(BILLING_UNIT_LABELS,line.billing_unit) && h('p',null,`Confirmed unit: ${BILLING_UNIT_LABELS[line.billing_unit]}`),h('div',null,`Quantity \u00d7 unit price: \u20b9${line.expected_amount} \u00b7 Entered amount: \u20b9${line.amount} \u00b7 Difference: \u20b9${line.difference}`)))),
-        s.report.printed_total !== null && h('div',{className:'printed-total-result'},h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),s.report.adjustments && h('div',null,
+        s.report.printed_total === null && h('p',null,'Printed total: ',arithmeticBadge(h,null)),
+        s.report.printed_total !== null && h('div',{className:'printed-total-result'},
+          h('p',null,s.report.adjustments ? 'Compared after confirmed adjustments: ' : 'Compared with entered item sum: ',
+            arithmeticBadge(h,s.report.adjustments ? s.report.reconciled_difference : s.report.item_sum_difference)),h('p',null,`Printed bill total: \u20b9${s.report.printed_total}`),h('p',null,`Item sum minus printed total: \u20b9${s.report.item_sum_difference}`),s.report.adjustments && h('div',null,
           h('ul',null,Object.entries(PRINTED_ADJUSTMENT_LABELS).filter(([key])=>key in s.report.adjustments)
             .map(([key,label])=>h('li',{key},`${label}: ₹${s.report.adjustments[key]}`))),
           h('p',null,`Reconciled total: ₹${s.report.reconciled_total}`),

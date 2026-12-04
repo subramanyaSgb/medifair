@@ -45,6 +45,9 @@ def test_long_ocr_and_validation_keep_review_in_view(base_url, width):
         page.get_by_role("button", name="Check confirmed items").click()
         expect(page.get_by_text("Confirmed unit: Pack")).to_be_visible()
         expect(page.get_by_text("Entered item total: ₹21.00")).to_be_visible()
+        expect(page.get_by_text("Difference to review", exact=True)).to_be_visible()
+        expect(page.get_by_text("Not compared", exact=True)).to_be_visible()
+        expect(page.locator('.arithmetic-badge-review span[aria-hidden="true"]')).to_have_text("!")
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_be_visible()
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == width
         browser.close()
