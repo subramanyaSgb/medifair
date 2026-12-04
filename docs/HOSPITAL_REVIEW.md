@@ -44,3 +44,9 @@ in errors; responses are marked `Cache-Control: no-store`. Hosting logs are outs
 
 Run `python -m pytest tests/test_hospital_review.py` to exercise the HTTP
 contract in an isolated app without uploading a bill or accessing a network.
+
+The room-count check does not send a request when the browser is offline.
+Connection failures, timeouts and unusable responses do not display a
+comparison and leave confirmed entries available for manual retry. An HTTP 422
+instead asks the reader to review the printed inputs. The browser regression
+test uses fictional dates and simulates these offline and service conditions.
