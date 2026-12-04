@@ -145,6 +145,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 ## Security, costs and operations
 
 - [ ] In-memory upload processing and request/body/log redaction throughout the hosting stack.
+  - Built-in FastAPI request telemetry and exporter auto-configuration disabled; hosting logs are outside that setting.
 - [ ] Bot verification, per-client and global quotas, concurrency and token limits.
 - [ ] Spend controls, usage visibility and an upload kill switch.
 - [ ] Secrets confined to deployment configuration and secret scanning enabled.

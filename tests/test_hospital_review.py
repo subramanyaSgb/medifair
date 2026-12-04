@@ -1,12 +1,12 @@
 from datetime import date
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.framework import create_app
 from app.hospital_review import router
 
-APPLICATION = FastAPI()
+APPLICATION = create_app(title="Hospital room check test")
 APPLICATION.include_router(router)
 CLIENT = TestClient(APPLICATION)
 PATH = "/api/v1/hospital-reviews/room-days"

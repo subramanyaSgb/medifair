@@ -36,3 +36,13 @@ or a guarantee about provider retention.
 
 See [current checklist](../TASKS.md), [PDF intake](PDF_INTAKE.md) and
 [data-source status](../DATA_SOURCES.md).
+
+## Framework request telemetry
+
+MediFair explicitly turns off FastAPI's built-in request traces, metrics, logs
+and automatic exporter setup. That avoids implicit instrumentation of bill
+requests and a fresh-install logging API mismatch. This does not turn off
+hosting-platform logs or change OCR provider retention. The reviewed FastAPI
+version is pinned in both dependency declarations. Upgrade it alongside the
+request, browser and privacy regression suite. See [FastAPI's configuration
+reference](https://fastapi.tiangolo.com/advanced/opentelemetry/).

@@ -2,7 +2,7 @@ import os
 import tomllib
 from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -11,11 +11,12 @@ from fastapi.templating import Jinja2Templates
 from app.bill_review import router as bill_review_router
 from app.extraction import router as extraction_router
 from app.extraction import uploads_disabled
+from app.framework import create_app
 from app.hospital_review import router as hospital_review_router
 from app.samples import DEMO_SOURCE, SAMPLES, ReviewBill, build_letter, evaluate
 
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title="MediFair")
+app = create_app(title="MediFair")
 app.include_router(extraction_router)
 app.include_router(bill_review_router)
 app.include_router(hospital_review_router)
