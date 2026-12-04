@@ -24,6 +24,24 @@ function normalizedOcrMoney(raw) {
   return grouping.test(raw) ? raw.replace(/,/g,'') : null;
 }
 
+// Look only for a printed bill-level amount, not item taxes, a rate or an inferred sum.
+function suggestedBillAdjustments(text) {
+  const values = {tax:[],discount:[],rounding:[]};
+  for (const line of text.split(/\r?\n/)) {
+    const label = line.trim().match(/^(total\s+tax|total\s+discount|round\s*off|rounding)\b(.*)$/i);
+    if (!label) continue;
+    const tail = label[2].trim().replace(/^:\s*/,'').replace(/^(?:₹|Rs\.?)\s*/i,'');
+    const printedLabel = label[1].toLowerCase();
+    const key = printedLabel.endsWith('tax') ? 'tax' : printedLabel.endsWith('discount') ? 'discount' : 'rounding';
+    const sign = key==='rounding' ? (tail.match(/^[+−-]/)?.[0] || '') : '';
+    const value = normalizedOcrMoney(tail.slice(sign.length).trimStart());
+    // Even an unreadable second line makes the label ambiguous.
+    values[key].push(value && enteredMoney(value) ? sign.replace('−','-')+value : null);
+  }
+  return Object.fromEntries(Object.entries(values).flatMap(([key,rows])=>
+    rows.length===1 && rows[0] ? [[key,rows[0]]] : []));
+}
+
 function itemFieldValid(key, value) {
   if (key === 'description') return value.trim().length > 0 && value.trim().length <= 300;
   if (key === 'quantity') return /^\d+(?:\.\d{1,3})?$/.test(value) && Number(value) > 0 && Number(value) <= 100000;
@@ -630,7 +648,7 @@ class BillCapture extends React.Component {
         const printed = totalMatch[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim();
         totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(printed) || ''});
       }
-      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push({raw,sourcePage}); continue; }
+      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off|rounding)\b/i.test(raw)) { otherLines.push({raw,sourcePage}); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
       const unitPrice = match && normalizedOcrMoney(match[3]);
@@ -764,11 +782,16 @@ class BillCapture extends React.Component {
     if (!s.printedTotal || !this.validTotal()) return null;
     const labels = [['discount','Printed discount'],['tax','Printed tax'],
       ['other_charges','Printed other charges'],['rounding','Printed rounding']];
+    const suggestions = this.pages.length<=1 ? suggestedBillAdjustments(s.text) : {};
     return h('details',{className:'other-lines'}, h('summary',null,'Add printed bill adjustments'),
       h('p',null,'Only enter bill-level amounts shown separately from the item amounts. Leave the rest blank. Enter discounts as positive amounts and rounding with a minus sign if it reduces the total.'),
-      ...labels.map(([key,label])=>h('label',{key,style:{display:'block',margin:'8px 0'}},label,
-        h('input',{value:s.adjustments[key]||'',inputMode:key==='rounding'?'text':'decimal',
-          style:{display:'block',width:'100%',boxSizing:'border-box'},onChange:e=>this.adjustPrintedValue(key,e.target.value)}))),
+      ...labels.map(([key,label])=>h('div',{key},
+        h('label',{style:{display:'block',margin:'8px 0'}},label,
+          h('input',{value:s.adjustments[key]||'',inputMode:key==='rounding'?'text':'decimal',
+            style:{display:'block',width:'100%',boxSizing:'border-box'},onChange:e=>this.adjustPrintedValue(key,e.target.value)})),
+        !s.adjustments[key] && suggestions[key] && h('div',{className:'review-reminder'},
+          h('p',null,`OCR suggests ₹${suggestions[key]} for this bill-level ${key}. Compare it with the photo; no amount has been entered.`),
+          h('button',{type:'button',onClick:()=>this.adjustPrintedValue(key,suggestions[key])},`Use OCR ${key} amount`)))),
       !this.validAdjustments(s) && h('p',{role:'status'},'Enter amounts with up to two decimal places. Only rounding can be negative.'),
       Object.keys(this.enteredAdjustments(s)).length>0 && h('label',{className:'item-confirm'},
         h('input',{type:'checkbox',checked:s.adjustmentsConfirmed,disabled:!this.validAdjustments(s),

@@ -108,3 +108,61 @@ def test_reconciliation_updates_report_and_invalidates_on_adjustment_edit(base_u
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_be_visible()
         expect(page.get_by_text("Reconciled total:", exact=False)).to_have_count(0)
         browser.close()
+
+
+def test_ocr_adjustment_suggestions_stay_optional_and_unconfirmed(base_url):
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 900})
+        sent = []
+        def review(route):
+            sent.append(route.request.post_data_json)
+            route.continue_()
+
+        page.route("**/api/v1/bill-reviews", review)
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={
+            "text": ("TEST ITEM 2 10.00 20.00\nTOTAL TAX: ₹2.00\nTOTAL DISCOUNT 1.00"
+                     "\nROUND OFF -0.01\nTOTAL 20.99"),
+            "requires_review": True,
+        }))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": image}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        page.get_by_label("I checked this item against the photo").check()
+        page.get_by_label("I checked the printed total against the photo").check()
+        page.get_by_text("4 other OCR lines to inspect", exact=True).click()
+        page.get_by_label("I checked the other OCR lines for missed items").check()
+        page.get_by_text("Add printed bill adjustments", exact=True).click()
+        tax = page.get_by_label("Printed tax", exact=True)
+        discount = page.get_by_label("Printed discount", exact=True)
+        expect(tax).to_have_value("")
+        expect(discount).to_have_value("")
+        page.get_by_role("button", name="Use OCR tax amount").click()
+        page.get_by_role("button", name="Use OCR discount amount").click()
+        page.get_by_role("button", name="Use OCR rounding amount").click()
+        expect(page.get_by_label("Printed rounding", exact=True)).to_have_value("-0.01")
+        expect(tax).to_have_value("2.00")
+        expect(discount).to_have_value("1.00")
+        check = page.get_by_role("button", name="Check confirmed items")
+        confirm = page.get_by_label("I checked these adjustments against the photo")
+        expect(confirm).not_to_be_checked()
+        expect(check).to_be_disabled()
+        assert not sent
+        confirm.check()
+        check.click()
+        expect(page.get_by_text("Reconciled total minus printed total: ₹0.00")).to_be_visible()
+        assert sent[0]["adjustments"] == {"discount": "1.00", "tax": "2.00", "rounding": "-0.01"}
+        assert sent[0]["adjustments_confirmed"] is True
+        tax.fill("3.00")
+        expect(confirm).not_to_be_checked()
+        expect(check).to_be_disabled()
+        assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()
