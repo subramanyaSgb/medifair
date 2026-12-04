@@ -25,9 +25,9 @@ function normalizedOcrMoney(raw) {
 }
 
 // Look only for a printed bill-level amount, not item taxes, a rate or an inferred sum.
-function suggestedBillAdjustments(text) {
+function suggestedBillAdjustments(text, start = 0, end = Infinity) {
   const values = {tax:[],discount:[],rounding:[]};
-  for (const line of text.split(/\r?\n/)) {
+  for (const [index,line] of text.split(/\r?\n/).entries()) {
     const label = line.trim().match(/^(total\s+tax|total\s+discount|round\s*off|rounding)\b(.*)$/i);
     if (!label) continue;
     const tail = label[2].trim().replace(/^:\s*/,'').replace(/^(?:₹|Rs\.?)\s*/i,'');
@@ -36,10 +36,20 @@ function suggestedBillAdjustments(text) {
     const sign = key==='rounding' ? (tail.match(/^[+−-]/)?.[0] || '') : '';
     const value = normalizedOcrMoney(tail.slice(sign.length).trimStart());
     // Even an unreadable second line makes the label ambiguous.
-    values[key].push(value && enteredMoney(value) ? sign.replace('−','-')+value : null);
+    values[key].push(index>=start && index<end && value && enteredMoney(value) ? sign.replace('−','-')+value : null);
   }
   return Object.fromEntries(Object.entries(values).flatMap(([key,rows])=>
     rows.length===1 && rows[0] ? [[key,rows[0]]] : []));
+}
+
+function reviewAdjustmentSuggestions(state, pageCount) {
+  if (pageCount<=1) return suggestedBillAdjustments(state.text);
+  const {totalSourcePage:page,totalSource,pageLineStarts:starts} = state;
+  if (!Number.isInteger(page) || page<1 || page>pageCount || starts?.length!==pageCount ||
+      !/^(?:grand\s+total|net\s+payable)\b/i.test(totalSource)) return {};
+  const start = starts[page-1], end = starts[page] ?? Infinity;
+  if (!Number.isInteger(start) || start<0 || end<=start) return {};
+  return suggestedBillAdjustments(state.text,start,end);
 }
 
 function itemFieldValid(key, value) {
@@ -790,9 +800,14 @@ class BillCapture extends React.Component {
     if (!s.printedTotal || !this.validTotal()) return null;
     const labels = [['discount','Printed discount'],['tax','Printed tax'],
       ['other_charges','Printed other charges'],['rounding','Printed rounding']];
-    const suggestions = this.pages.length<=1 ? suggestedBillAdjustments(s.text) : {};
+    const suggestions = reviewAdjustmentSuggestions(s,this.pages.length);
+    const adjustmentSourcePage = this.pages.length>1 && Object.keys(suggestions).length ? s.totalSourcePage : null;
     return h('details',{className:'other-lines'}, h('summary',null,'Add printed bill adjustments'),
       h('p',null,'Only enter bill-level amounts shown separately from the item amounts. Leave the rest blank. Enter discounts as positive amounts and rounding with a minus sign if it reduces the total.'),
+      adjustmentSourcePage && h('div',{className:'review-reminder'},
+        h('p',null,`These OCR suggestions are from the same page as the bill’s printed total: page ${adjustmentSourcePage}.`),
+        h('button',{type:'button',onClick:()=>this.seeSourcePage(adjustmentSourcePage)},
+          `View adjustment source page ${adjustmentSourcePage}`)),
       ...labels.map(([key,label])=>h('div',{key},
         h('label',{style:{display:'block',margin:'8px 0'}},label,
           h('input',{value:s.adjustments[key]||'',inputMode:key==='rounding'?'text':'decimal',
