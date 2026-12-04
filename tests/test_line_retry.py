@@ -58,7 +58,18 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
             return btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
         }""")
         assert len(sent) == 1
-        page.get_by_label("I inspected this exact crop").check()
+        consent = page.get_by_label("I inspected this exact crop")
+        page.context.set_offline(True)
+        consent.check()
+        retry.click()
+        expect(page.get_by_text("You’re offline. This crop was not sent.", exact=False)).to_be_visible()
+        expect(consent).not_to_be_checked()
+        expect(retry).to_be_disabled()
+        expect(crop).to_be_visible()
+        assert len(sent) == 1
+
+        page.context.set_offline(False)
+        consent.check()
         retry.click()
         expect(page.get_by_text("NEW OCR TEXT 1 3.00 3.00", exact=True)).to_be_visible()
         assert len(sent) == 2

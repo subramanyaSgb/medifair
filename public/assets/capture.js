@@ -806,11 +806,15 @@ class BillCapture extends React.Component {
   async readLineRetry() {
     const retry = this.state.lineRetry, blob = retry && this.cropBlobs.get(retry.url);
     if (!blob || !retry.consent || retry.status !== 'preview' || this.retryUsed) return;
+    if (navigator.onLine === false) {
+      this.setState({lineRetry:{...retry,consent:false,offline:true}});
+      return;
+    }
     this.retryUsed = true;
     const controller = new AbortController();
     this.retryRequest = controller;
     const timer = setTimeout(()=>controller.abort(),35000);
-    this.setState({lineRetry:{...retry,status:'reading',consent:false}});
+    this.setState({lineRetry:{...retry,status:'reading',consent:false,offline:false}});
     try {
       // Encode the very Blob used by the visible JPEG preview, not the whole page.
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -842,7 +846,8 @@ class BillCapture extends React.Component {
         h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:retry.consent,
           onChange:e=>this.setState({lineRetry:{...retry,consent:e.target.checked}})}),
           'I inspected this exact crop, found no private details and agree to send it for re-reading'),
-        h('button',{type:'button',disabled:!retry.consent,onClick:()=>this.readLineRetry()},'Send this crop for re-reading')),
+        h('button',{type:'button',disabled:!retry.consent,onClick:()=>this.readLineRetry()},'Send this crop for re-reading'),
+        h('p',{role:'status'},retry.offline?'You’re offline. This crop was not sent. Reconnect, review the crop and confirm again.':'')),
       retry.status==='reading' && h('p',{role:'status'},'Re-reading this crop. Canceling may not stop a provider that already received it.'),
       retry.status==='failed' && h('p',{role:'status'},'The crop could not be read again. Compare the line with the bill and enter the values manually.'),
       retry.status==='done' && h(React.Fragment,null,
