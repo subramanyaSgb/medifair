@@ -116,6 +116,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Reconcile totals with discounts, taxes and rounding.
 - [ ] Limit duplicate flags to eligible once-per-day or once-per-stay charges.
 - [x] Compare confirmed room counts against stay dates and show both supported counting assumptions; no billing policy is inferred.
+- [x] Associate invalid date order and room count with their fields; do not silently truncate a pasted count.
 - [x] Advise users when OCR finds no itemised rows; ask them to verify the original and request a breakdown only if the bill is a summary. No finding is made from an OCR miss.
 - [ ] Verify Karnataka requirements and check applicable missing particulars.
 - [ ] Stretch only — optional CGHS/PM-JAY comparison with explicit benchmark wording.

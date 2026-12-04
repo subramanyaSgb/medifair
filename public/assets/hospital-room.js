@@ -16,10 +16,13 @@ class HospitalRoomCheck extends React.Component {
     this.abort();
     this.setState({[field]:value,confirmed:false,working:false,result:null,error:''});
   }
+  validCount(value) {
+    return /^\d{1,7}$/.test(value) && Number(value) <= 3652059;
+  }
   valid() {
     const s = this.state;
     return /^\d{4}-\d{2}-\d{2}$/.test(s.admitted) && /^\d{4}-\d{2}-\d{2}$/.test(s.discharged) &&
-      s.admitted <= s.discharged && /^\d{1,7}$/.test(s.charged) && Number(s.charged) <= 3652059 &&
+      s.admitted <= s.discharged && this.validCount(s.charged) &&
       ['nights','inclusive_calendar_days'].includes(s.convention);
   }
   async compare(event) {
@@ -68,20 +71,26 @@ class HospitalRoomCheck extends React.Component {
   }
   render() {
     const h = React.createElement, s = this.state, valid = this.valid();
+    const reversed = Boolean(s.admitted && s.discharged && s.admitted > s.discharged);
+    const invalidCount = Boolean(s.charged && !this.validCount(s.charged));
     const form = s.open && h('form',{onSubmit:event=>this.compare(event)},
       h('fieldset',null,h('legend',null,'Hospital room count'),
         h('p',null,'Enter the printed dates and count. Only these inputs go to MediFair for this check; no photo or patient details are needed.'),
         h('p',null,'Choose the method shown on the bill. If it isn’t stated, ask the hospital rather than guessing.'),
         h('div',{className:'hospital-room-inputs'},
           h('label',null,'Admission date',h('input',{type:'date',value:s.admitted,onChange:e=>this.edit('admitted',e.target.value)})),
-          h('label',null,'Discharge date',h('input',{type:'date',value:s.discharged,onChange:e=>this.edit('discharged',e.target.value)})),
-          h('label',null,'Charged room count',h('input',{inputMode:'numeric',value:s.charged,maxLength:7,
+          h('label',null,'Discharge date',h('input',{type:'date',value:s.discharged,
+            'aria-invalid':reversed || undefined,'aria-describedby':reversed ? 'room-discharge-error' : undefined,
+            onChange:e=>this.edit('discharged',e.target.value)})),
+          h('label',null,'Charged room count',h('input',{inputMode:'numeric',value:s.charged,
+            'aria-invalid':invalidCount || undefined,'aria-describedby':invalidCount ? 'room-count-error' : undefined,
             onChange:e=>this.edit('charged',e.target.value)})),
           h('label',null,'Counting convention',h('select',{value:s.convention,onChange:e=>this.edit('convention',e.target.value)},
             h('option',{value:''},'Choose the printed method'),
             h('option',{value:'nights'},'Nights (discharge minus admission)'),
             h('option',{value:'inclusive_calendar_days'},'Calendar days (both dates included)')))),
-        s.admitted && s.discharged && s.admitted > s.discharged && h('p',{className:'review-reminder'},'Discharge cannot be before admission.'),
+        reversed && h('p',{id:'room-discharge-error',className:'review-reminder'},'Discharge cannot be before admission.'),
+        invalidCount && h('p',{id:'room-count-error',className:'review-reminder'},'Enter a whole number from 0 to 3652059.'),
         h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.confirmed,disabled:!valid,
           onChange:e=>{
             this.abort();
