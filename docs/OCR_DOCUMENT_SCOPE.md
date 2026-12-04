@@ -53,3 +53,10 @@ ordinary text with those separators is unchanged. This is a second safeguard
 for the returned text, not a guarantee of de-identification. It does not
 identify unlabeled or badly read personal text, change provider retention,
 or replace local image redaction and the exact preview before sending.
+
+
+Suppressed text is not evidence of a bill. If the primary reader returns
+only recognized identity text, MediFair asks for an itemised bill rather
+than sending the image to a second provider. An unreadable or genuinely
+blank primary result can still follow the existing fallback. These cases
+have synthetic tests for both adapters.

@@ -1,7 +1,7 @@
-const CACHE = 'medifair-shell-0.2.60';
+const CACHE = 'medifair-shell-0.2.61';
 const SHELL = ['/', '/manifest.webmanifest', '/assets/react.js', '/assets/react-dom.js',
-  '/assets/view.js?v=0.2.60', '/assets/release.js?v=0.2.60', '/assets/capture.js?v=0.2.60', '/assets/arithmetic-pdf.js?v=0.2.60', '/assets/hospital-room.js?v=0.2.60',
-  '/assets/medifair.js?v=0.2.60', '/assets/pwa.js?v=0.2.60', '/assets/app.css?v=0.2.60', '/assets/fonts.css',
+  '/assets/view.js?v=0.2.61', '/assets/release.js?v=0.2.61', '/assets/capture.js?v=0.2.61', '/assets/arithmetic-pdf.js?v=0.2.61', '/assets/hospital-room.js?v=0.2.61',
+  '/assets/medifair.js?v=0.2.61', '/assets/pwa.js?v=0.2.61', '/assets/app.css?v=0.2.61', '/assets/fonts.css',
   '/assets/icons/icon-192.png', '/assets/icons/icon-512.png',
   ...[400,500,600,700].map(weight => `/assets/fonts/ibm-plex-sans-latin-${weight}-normal.woff2`),
   ...[400,500,600].map(weight => `/assets/fonts/ibm-plex-mono-latin-${weight}-normal.woff2`)];
