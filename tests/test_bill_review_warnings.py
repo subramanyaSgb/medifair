@@ -84,3 +84,71 @@ def test_date_suggestion_is_optional_confirmed_and_invalidated_on_edit(base_url)
         date.fill("")
         expect(check).to_be_enabled()
         browser.close()
+
+
+def test_review_inputs_explain_errors_and_unblock_after_correction(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 900})
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(
+            json={"text": "SYNTHETIC A 2 10.00 20.00"}
+        ))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": PNG}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        item = page.get_by_role("group", name="Item 1", exact=True)
+        quantity = item.get_by_label("Quantity", exact=True)
+        amount = item.get_by_label("Amount", exact=True)
+        total = page.get_by_label("Printed bill total", exact=True)
+        check = page.get_by_role("button", name="Check confirmed items")
+        quantity.fill("0")
+        amount.fill("21.005")
+        expect(quantity).to_have_accessible_description(
+            "Quantity: enter a number above 0 and up to 100000, with up to 3 decimal places."
+        )
+        money_hint = (
+            "Enter 0 to 100000000, with up to 2 decimal places. "
+            "Do not use commas or currency symbols."
+        )
+        expect(amount).to_have_accessible_description("Amount: " + money_hint)
+        expect(item.get_by_label("Unit price", exact=True)).to_have_accessible_description("")
+        total.fill("₹20.00")
+        expect(total).to_have_accessible_description(money_hint)
+        expect(check).to_be_disabled()
+        assert page.evaluate("document.body.scrollWidth") == 320
+
+        quantity.fill("2")
+        amount.fill("20.00")
+        total.fill("19.99")
+        expect(amount).to_have_accessible_description("")
+        expect(total).to_have_accessible_description("")
+        page.get_by_label("I checked this item against the photo").check()
+        page.get_by_label("I checked the printed total against the photo").check()
+        page.get_by_text("Add printed bill adjustments").click()
+        discount = page.get_by_label("Printed discount", exact=True)
+        rounding = page.get_by_label("Printed rounding", exact=True)
+        discount.fill("-1")
+        expect(discount).to_have_attribute("aria-invalid", "true")
+        expect(discount).to_have_accessible_description(money_hint)
+        rounding.fill("0.001")
+        expect(rounding).to_have_accessible_description(
+            "Enter -100000000 to 100000000, with up to 2 decimal places. "
+            "Do not use commas or currency symbols."
+        )
+        expect(check).to_be_disabled()
+        discount.fill("")
+        rounding.fill("-0.01")
+        expect(discount).to_have_accessible_description("")
+        expect(rounding).to_have_accessible_description("")
+        expect(check).to_be_disabled()
+        page.get_by_label("I checked these adjustments against the photo").check()
+        expect(check).to_be_enabled()
+        check.click()
+        expect(page.get_by_text("Compared after confirmed adjustments:")).to_be_visible()
+        assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()
