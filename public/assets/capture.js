@@ -115,6 +115,7 @@ class BillCapture extends React.Component {
     this.clearDialog = React.createRef();
     this.keepButton = React.createRef();
     this.reviewRequest = null;
+    this.pdfJob = null;
     this.photoUrls = new Set();
     this.cropBlobs = new Map();
     this.retryRequest = null;
@@ -126,9 +127,9 @@ class BillCapture extends React.Component {
     this.nextItem = 1;
     this.pages = [];
     this.completedReads = [];
-    this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,lineRetry:null,hospitalReset:0};
+    this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,lineRetry:null,hospitalReset:0,pdfPreparing:false,pdfError:''};
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.abortLineRetry(); this.abortReview(); this.clearPageCanvases(); this.clearPhotoUrls(); }
+  componentWillUnmount() { this.pdfJob = null; this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.abortLineRetry(); this.abortReview(); this.clearPageCanvases(); this.clearPhotoUrls(); }
   photoUrl(dataUrl, isCrop = false) {
     const encoded = dataUrl.split(',')[1];
     const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
@@ -191,6 +192,7 @@ class BillCapture extends React.Component {
     const file = event.target.files[0];
     event.target.value = '';
     const version = ++this.version;
+    this.pdfJob = null;
     this.abortLineRetry();
     this.abortReview();
     if (file) this.retryUsed = false;
@@ -203,7 +205,7 @@ class BillCapture extends React.Component {
     this.start = null;
     const previousCanvas = this.canvas.current;
     if (previousCanvas) previousCanvas.width = previousCanvas.width;
-    this.setState({lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
+    this.setState({pdfPreparing:false,pdfError:'',lineRetry:null,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,ready:false, consent:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, busy:false,cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null});
     if (!file) return;
     if (file.size > 8000000) { this.setState({error:'Choose a file no larger than 8 MB.'}); return; }
     const type = file.type.toLowerCase();
@@ -631,7 +633,7 @@ class BillCapture extends React.Component {
     this.abortReview();
     const request = new AbortController();
     this.reviewRequest = request;
-    this.setState({checking:true,error:'',report:null});
+    this.setState({checking:true,error:'',pdfError:'',report:null});
     try {
       const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json();
@@ -643,19 +645,40 @@ class BillCapture extends React.Component {
       if (revision === this.reviewVersion) this.setState({checking:false});
     }
   }
-  downloadArithmeticReport() {
-    const report = this.state.report;
-    if (!report) return;
-    const url = URL.createObjectURL(new Blob([formatArithmeticReport(report)], {type:'text/html;charset=utf-8'}));
+  saveReport(blob, name) {
+    const url = URL.createObjectURL(blob);
     this.photoUrls.add(url);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'medifair-arithmetic-report.html';
+    link.download = name;
     document.body.appendChild(link);
     try { link.click(); }
     finally {
       link.remove();
       setTimeout(() => {if (this.photoUrls.has(url)) this.releasePhotoUrl(url);}, 1000);
+    }
+  }
+  downloadArithmeticReport() {
+    if (this.state.report) this.saveReport(new Blob([formatArithmeticReport(this.state.report)],
+      {type:'text/html;charset=utf-8'}),'medifair-arithmetic-report.html');
+  }
+  async downloadPdfReport() {
+    const report = this.state.report, revision = this.reviewVersion;
+    if (!report || this.pdfJob) return;
+    const job = {};
+    this.pdfJob = job;
+    this.setState({pdfPreparing:true,pdfError:''});
+    const isCurrent = ()=>this.pdfJob === job && this.state.report === report && this.reviewVersion === revision;
+    try {
+      const pdf = await globalThis.MediFairArithmeticPdf.create(report);
+      if (isCurrent()) this.saveReport(pdf,'medifair-arithmetic-report.pdf');
+    } catch {
+      if (isCurrent()) this.setState({pdfError:'The PDF could not be made on this device. Use the printable report instead.'});
+    } finally {
+      if (this.pdfJob === job) {
+        this.pdfJob = null;
+        this.setState({pdfPreparing:false});
+      }
     }
   }
   renderItems() {
@@ -736,8 +759,12 @@ class BillCapture extends React.Component {
           h('p',null,`Reconciled total minus printed total: ₹${s.report.reconciled_difference}`)),
           h('p',null,s.report.total_comparison_scope)),
         h('p',null,'A difference is a question to check, not a confirmed overcharge. Discounts, taxes, rounding or pack units may explain it.'),
-        h('button',{type:'button',onClick:()=>this.downloadArithmeticReport()},'Download printable report'),
-        h('p',null,'The downloaded file contains your confirmed entries, not the bill photo. Open it to print or save as PDF using your browser. Keep it private.'),
+        h('div',{className:'capture-tools'},
+          h('button',{type:'button',disabled:s.pdfPreparing,onClick:()=>this.downloadPdfReport()},
+            s.pdfPreparing?'Preparing PDF…':'Download PDF report'),
+          h('button',{type:'button',onClick:()=>this.downloadArithmeticReport()},'Download printable report')),
+        s.pdfError && h('p',{role:'status'},s.pdfError),
+        h('p',null,'Both downloads contain confirmed entries, not the bill photo or raw text. Use the printable report for selectable text or a screen reader. Keep downloaded reports private.'),
         h('h3',null,'Medicine price comparison not available'),h('p',null,'No verified reference price or medicine match has been established for these entries. We have not assessed government ceilings, market savings or medicine alternatives.')));
   }
   render() {

@@ -101,7 +101,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Severity communicated by text and icon alongside colour.
 - [ ] Generate letters from revalidated confirmed data with appropriate request sections.
 - [ ] Verify current complaint routes and supporting links.
-- [ ] Generate downloadable PDF reports with source citations and print QA.
+- [x] Download confirmed arithmetic as a private, on-device A4 PDF with print QA and an accessible HTML alternative.
+- [ ] Include primary source citations for production findings once those rules and references are verified.
 - [ ] Share files through Web Share with download/copy fallbacks.
 - [x] Clear uploaded images, OCR text, edits, results and object URLs; cancel in-flight browser work with a confirmation dialog. Already-delivered provider uploads or downloads cannot be recalled.
 
@@ -223,7 +224,7 @@ The existing deployment is a synthetic demonstration. Completion of the unchecke
 - [x] Accept genuine JPEG/PNG from file providers that leave the MIME type blank or generic, reject type/content mismatches, and clear the previous photo and consent on replacement. Browser regression covers both valid generic MIME and invalid replacements. Later updates also support PDFs and browser-native HEIC.
 
 ### Confirmed arithmetic export
-- [x] Download a standalone, printable report for current, confirmed bill arithmetic. The export excludes the bill photo and raw OCR and does not make medicine-price claims. The browser print dialog can save it as PDF; a dedicated PDF download and production source citations are still open.
+- [x] Download a standalone, printable report for current, confirmed bill arithmetic. The export excludes the bill photo and raw OCR and does not make medicine-price claims. The browser print dialog can save it as PDF, and a dedicated PDF download is now available. Production source citations remain open.
 
 ### Keyboard and dialog navigation
 - [x] Focus the new heading when navigating between screens. The clear-bill dialog defaults to Cancel, keeps keyboard focus inside, supports Escape, and restores focus after dismissal. Checks cover narrow and desktop browser viewports; full WCAG and physical-device verification are still open.

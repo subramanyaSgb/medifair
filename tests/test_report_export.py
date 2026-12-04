@@ -63,3 +63,34 @@ def test_confirmed_arithmetic_download_is_private_and_printable(base_url, tmp_pa
         item.get_by_label("Amount", exact=True).fill("21.00")
         expect(export).to_have_count(0)
         browser.close()
+
+
+def test_confirmed_report_downloads_pdf_and_preserves_printable_html(base_url, tmp_path):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(accept_downloads=True, viewport={"width": 390, "height": 900})
+        page.route(
+            "**/api/v1/extractions", lambda route: route.fulfill(json={"text": "FICTIONAL A 2 10.00 20.00"})
+        )
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo").set_input_files({
+            "name": "fictional.png", "mimeType": "image/png", "buffer": base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+        })
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_role("button", name="Download PDF report")).to_have_count(0)
+        page.get_by_label("I checked this item against the photo").check()
+        page.get_by_role("button", name="Check confirmed items").click()
+        with page.expect_download() as downloaded:
+            page.get_by_role("button", name="Download PDF report").click()
+        download = downloaded.value
+        assert download.suggested_filename == "medifair-arithmetic-report.pdf"
+        target = tmp_path / download.suggested_filename
+        download.save_as(target)
+        assert target.read_bytes().startswith(b"%PDF-1.4")
+        expect(page.get_by_role("button", name="Download printable report")).to_be_visible()
+        browser.close()
