@@ -52,9 +52,10 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Verify a licensed brand-to-composition source and its available fields.
 - [ ] Verify NPPA formulation ceilings, device orders and applicable tax treatment from official documents.
 - [ ] Store source URL, notification, effective interval, snapshot date, licence and hash for reference records.
-- [ ] Build validated read-only SQLite reference snapshots.
+- [x] Build read-only SQLite reference candidates locally from validated synthetic data; production ingestion remains disabled.
 - [ ] Validate row counts, missing fields, duplicates, units and source integrity before publication.
-- [ ] Retain the previous valid snapshot after fetch or validation failures.
+- [x] Preserve the prior local SQLite candidate on validation or build failure.
+- [ ] Retain the previous published snapshot across scheduled fetch and publication failures.
 - [ ] Publish ingestion changes through reviewable pull requests.
 - [ ] Show stale data and disable expired or unsupported rules.
 - [ ] Schedule refreshes and alert on failures.
