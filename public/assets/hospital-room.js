@@ -1,0 +1,93 @@
+/* Only user-entered calendar inputs. No photos, names, rates or provider calls. */
+class HospitalRoomCheck extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {open:false, admitted:'', discharged:'', charged:'', convention:'', confirmed:false,
+      working:false, result:null, error:''};
+    this.request = null;
+  }
+  componentWillUnmount() { this.abort(); }
+  abort() {
+    const previous = this.request;
+    this.request = null;
+    previous?.abort();
+  }
+  edit(field,value) {
+    this.abort();
+    this.setState({[field]:value,confirmed:false,working:false,result:null,error:''});
+  }
+  valid() {
+    const s = this.state;
+    return /^\d{4}-\d{2}-\d{2}$/.test(s.admitted) && /^\d{4}-\d{2}-\d{2}$/.test(s.discharged) &&
+      s.admitted <= s.discharged && /^\d{1,7}$/.test(s.charged) && Number(s.charged) <= 3652059 &&
+      ['nights','inclusive_calendar_days'].includes(s.convention);
+  }
+  async compare(event) {
+    event.preventDefault();
+    const s = this.state;
+    if (!this.valid() || !s.confirmed || this.request) return;
+    const request = new AbortController();
+    this.request = request;
+    const timer = setTimeout(()=>request.abort(),15000);
+    this.setState({working:true,result:null,error:''});
+    try {
+      const response = await fetch('/api/v1/hospital-reviews/room-days',{method:'POST',
+        signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          admission_date:s.admitted,discharge_date:s.discharged,charged_count:Number(s.charged),
+          convention:s.convention,confirmed:true,
+        })});
+      if (!response.ok) throw new Error('Not read');
+      const result = await response.json();
+      if (this.request !== request) return;
+      if (result.status !== 'compared') throw new Error('Not assessed');
+      this.setState({result});
+    } catch {
+      if (this.request === request) this.setState({error:'Room count could not be compared. Check the dates and try again.'});
+    } finally {
+      clearTimeout(timer);
+      if (this.request === request) {
+        this.request = null;
+        this.setState({working:false});
+      }
+    }
+  }
+  render() {
+    const h = React.createElement, s = this.state, valid = this.valid();
+    const form = s.open && h('form',{onSubmit:event=>this.compare(event)},
+      h('fieldset',null,h('legend',null,'Hospital room count'),
+        h('p',null,'Enter the printed dates and count. Only these inputs go to MediFair for this check; no photo or patient details are needed.'),
+        h('p',null,'Choose the method shown on the bill. If it isn’t stated, ask the hospital rather than guessing.'),
+        h('div',{className:'hospital-room-inputs'},
+          h('label',null,'Admission date',h('input',{type:'date',value:s.admitted,onChange:e=>this.edit('admitted',e.target.value)})),
+          h('label',null,'Discharge date',h('input',{type:'date',value:s.discharged,onChange:e=>this.edit('discharged',e.target.value)})),
+          h('label',null,'Charged room count',h('input',{inputMode:'numeric',value:s.charged,maxLength:7,
+            onChange:e=>this.edit('charged',e.target.value)})),
+          h('label',null,'Counting convention',h('select',{value:s.convention,onChange:e=>this.edit('convention',e.target.value)},
+            h('option',{value:''},'Choose the printed method'),
+            h('option',{value:'nights'},'Nights (discharge minus admission)'),
+            h('option',{value:'inclusive_calendar_days'},'Calendar days (both dates included)')))),
+        s.admitted && s.discharged && s.admitted > s.discharged && h('p',{className:'review-reminder'},'Discharge cannot be before admission.'),
+        h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.confirmed,disabled:!valid,
+          onChange:e=>{
+            this.abort();
+            this.setState({confirmed:e.target.checked,working:false,result:null,error:''});
+          }}),
+          'I confirmed the dates, count and convention'),
+        h('button',{type:'submit',disabled:!valid||!s.confirmed||s.working},s.working?'Comparing…':'Compare room count'),
+        s.error && h('p',{role:'alert'},s.error),
+        s.result && h('div',{role:'status',className:'review-results'},
+          h('p',null,`Calendar count: ${s.result.expected_count}`),
+          h('p',null,`Charged count: ${s.result.charged_count}`),
+          h('p',null,`Count difference: ${s.result.difference}`),
+          h('p',null,s.result.assumption),
+          h('p',null,s.result.scope),
+          s.result.difference!==0 && h('p',null,'Ask the hospital to explain the difference.'))));
+    return h('details',{className:'other-lines hospital-room',onToggle:e=>{
+      if (!e.currentTarget.open) {
+        this.abort();
+        this.setState({open:false,admitted:'',discharged:'',charged:'',convention:'',confirmed:false,
+          working:false,result:null,error:''});
+      } else if (!s.open) this.setState({open:true});
+    }},h('summary',null,'Compare hospital room days or nights'),form);
+  }
+}

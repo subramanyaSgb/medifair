@@ -68,3 +68,9 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .outgoing-pages figure{margin:0 0 1rem}
 .outgoing-pages img{max-height:none;height:auto}
 .retry-result{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+
+.hospital-room{margin:1rem auto;max-width:64rem}
+.hospital-room fieldset{min-width:0;border:0;padding:0;margin:0}
+.hospital-room-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px}
+.hospital-room-inputs label{display:grid;gap:.3rem}
+.hospital-room-inputs :is(input,select){width:100%;min-width:0;font:inherit}
