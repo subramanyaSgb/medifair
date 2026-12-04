@@ -32,31 +32,28 @@ read the same consented image. A syntactically valid result is not evidence that
 and account-level controls](https://console.groq.com/docs/your-data). Do not claim Zero Data Retention
 without verifying the production account configuration.
 
-## Labeled identity rows
+## Source-photo metadata and returned text
 
-Both OCR paths drop standalone, clearly labeled patient and prescriber identity rows before
-returning text. This is a limited defense-in-depth filter for common colon-delimited labels.
-It does not guarantee removal of unlabeled, embedded, multiline, or multilingual personal
-details, and it works **after** the consented provider receives the edited image. Users must
-still redact every private field on-device and inspect the exact outgoing preview. The
-filter does not alter a charge line merely because its description contains “doctor.”
-
-
-## Labeled text suppression
+The outgoing image comes from edited canvas pixels. In synthetic Chromium
+tests, the exact preview and upload JPEG did not contain a marker placed in
+the source JPEG's EXIF description or the source PNG's text chunk. The
+request did not include the original filename. These cases do not establish
+how every real camera encodes metadata or what was visible in the pixels.
 
 After the selected provider reads the edited image, MediFair discards OCR
 rows that start with a recognised identity label. If an explicit identity
 label follows a tab, pipe, or semicolon on the same row, it retains the
 earlier text but drops the entire suffix, including possible continuations.
-The comparisons cover selected English, Kannada, Hindi and Telugu labels;
+The tests cover selected English, Kannada, Hindi and Telugu labels;
 ordinary text with those separators is unchanged. This is a second safeguard
 for the returned text, not a guarantee of de-identification. It does not
 identify unlabeled or badly read personal text, change provider retention,
-or replace local image redaction and the exact preview before sending.
-
+or replace local image redaction and reviewing the exact outgoing preview.
 
 Suppressed text is not evidence of a bill. If the primary reader returns
-only recognized identity text, MediFair asks for an itemised bill rather
-than sending the image to a second provider. An unreadable or genuinely
-blank primary result can still follow the existing fallback. These cases
-have synthetic tests for both adapters.
+only recognised identity text, MediFair asks for an itemised bill rather
+than sending the image to the backup provider. An unreadable or genuinely
+blank primary result can still follow the existing fallback. If an identity-only
+read or unsupported document is rejected, sending again requires fresh
+consent. With unchanged PDFs, pages that have already finished reading are
+not sent again.

@@ -44,6 +44,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Suppress explicitly labeled identity suffixes delimited by tabs, pipes or semicolons in both OCR adapters.
 - [x] Keep suppressed identity text out of document classification; do not use a backup reader when the result contains only labeled identity text.
 - [x] Require fresh consent before resending after an unsupported or identity-only read; preserve completed PDF pages if no edits were made.
+- [x] Verify synthetic JPEG EXIF and PNG text markers, plus the original filename, are absent from the exact consented upload.
 - [ ] Validate broader suppression of unlabeled, embedded, or poorly transcribed fields; on-device redaction remains required.
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
 - [x] Leave narrowly recognised misread amount-due lines for manual review instead of guessing an item or total.
