@@ -37,3 +37,18 @@ test('does not pick a valid total over another visibly labelled malformed total'
   assert.equal(state.printedTotal, '');
   assert.ok(state.otherLines.includes('NET PAYABLE 1,2.00'));
 });
+
+test('does not turn a signed or accounting-style total into a positive charge', () => {
+  for (const raw of ['TOTAL -10.00', 'TOTAL - 10.00', 'TOTAL (10.00)',
+    'TOTAL ₹−10.00', 'TOTAL Rs. (10.00)', 'TOTAL: +10.00']) {
+    const state = prepare('SYNTHETIC ITEM 1 10.00 10.00\n' + raw);
+    assert.equal(state.printedTotal, '', raw);
+    assert.ok(state.otherLines.includes(raw), raw);
+  }
+});
+
+test('a signed OCR total prevents choosing a different positive total', () => {
+  const state = prepare('SYNTHETIC ITEM 1 10.00 10.00\nTOTAL 10.00\nNET PAYABLE ₹−10.00');
+  assert.equal(state.printedTotal, '');
+  assert.equal(state.totalConfirmed, false);
+});
