@@ -314,3 +314,44 @@ def test_line_retry_mode_is_explicit_and_still_requires_consent(monkeypatch):
     assert response.status_code == 200
     assert response.json()["requires_review"]
     assert seen == [(image, "line_retry")]
+
+
+@pytest.mark.parametrize("provider", ["Groq", "OCR.space"])
+def test_explicit_identity_after_a_visible_separator_is_not_returned(provider, monkeypatch):
+    import app.extraction as extraction
+
+    text = (
+        "Receipt: SYNTHETIC-9 | Patient Name: MOCK EN | MOCK CONTINUATION\n"
+        "TEST ITEM 1 10.00 10.00\tUHID: MOCK ID\n"
+        "GSTIN: SYNTHETIC-ID；Ｍｏｂｉｌｅ：MOCK FULLWIDTH\n"
+        "ITEM ₹10.00 | ರೋಗಿಯ ಹೆಸರು: MOCK KN\n"
+        "Bill date: 2024-02-29 ; रोगी का पता: MOCK HI\n"
+        "GRAND TOTAL 10.00｜రోగి పేరు: MOCK TE\n"
+        "Patient Name: MOCK FIRST | MOCK SECOND\n"
+        "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\n"
+        "TEST | STRIP; COATED 1 5.00 5.00"
+    )
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
+    if provider == "Groq":
+        monkeypatch.setenv("GROQ_API_KEY", "test-only")
+        monkeypatch.setattr(extraction, "call_provider", lambda *args: {
+            "choices": [{"finish_reason": "stop", "message": {
+                "content": json.dumps({"document_type": "bill", "text": text})
+            }}]
+        })
+    else:
+        monkeypatch.setenv("OCR_SPACE_API_KEY", "test-only")
+        monkeypatch.setattr(extraction, "call_ocr_space", lambda *args: {
+            "IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": text}]
+        })
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 200
+    assert response.json()["provider"] == provider
+    assert "MOCK" not in response.text
+    assert response.json()["text"] == (
+        "Receipt: SYNTHETIC-9\nTEST ITEM 1 10.00 10.00\n"
+        "GSTIN: SYNTHETIC-ID\nITEM ₹10.00\nBill date: 2024-02-29\nGRAND TOTAL 10.00\n"
+        "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\nTEST | STRIP; COATED 1 5.00 5.00"
+    )

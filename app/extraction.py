@@ -56,13 +56,24 @@ IDENTITY_ROW = re.compile(
 )
 
 
+OCR_FIELD_BOUNDARY = re.compile(r"([|｜;；]|\t+)")
+
+
 def drop_labeled_identity_rows(text):
-    # Normalize for matching only; unmatched charge names and amounts are returned verbatim.
-    # This handles explicit fields at the start of a row, not general identity detection.
-    return "\n".join(
-        line for line in text.splitlines()
-        if not IDENTITY_ROW.match(unicodedata.normalize("NFKC", line).lstrip())
-    ).strip()
+    """Remove explicitly labeled identity rows and suffixes, not arbitrary private text."""
+    kept = []
+    for line in text.splitlines():
+        if IDENTITY_ROW.match(unicodedata.normalize("NFKC", line).lstrip()):
+            continue
+        parts = OCR_FIELD_BOUNDARY.split(line)
+        for index in range(2, len(parts), 2):
+            if IDENTITY_ROW.match(unicodedata.normalize("NFKC", parts[index]).lstrip()):
+                # Later segments may be a split name, address or identifier. Leave the
+                # prefix untouched, and do not try to recover anything on this suffix.
+                line = "".join(parts[:index - 1]).rstrip()
+                break
+        kept.append(line)
+    return "\n".join(kept).strip()
 
 
 class UnsupportedDocument(ValueError):
