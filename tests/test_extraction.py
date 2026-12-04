@@ -329,7 +329,10 @@ def test_explicit_identity_after_a_visible_separator_is_not_returned(provider, m
         "GRAND TOTAL 10.00｜రోగి పేరు: MOCK TE\n"
         "Patient Name: MOCK FIRST | MOCK SECOND\n"
         "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\n"
-        "TEST | STRIP; COATED 1 5.00 5.00"
+        "TEST | STRIP; COATED 1 5.00 5.00\n"
+        "SYNTHETIC TAPE 2 4.00 8.00   Patient  name: MOCK ALIGNED NAME\n"
+        "INVOICE TOTAL 43.00\u00a0\u00a0MRN = MOCK ALIGNED NUMBER\n"
+        "TEST  DOUBLE SPACING 1 2.00 2.00"
     )
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
@@ -353,7 +356,10 @@ def test_explicit_identity_after_a_visible_separator_is_not_returned(provider, m
     assert response.json()["text"] == (
         "Receipt: SYNTHETIC-9\nTEST ITEM 1 10.00 10.00\n"
         "GSTIN: SYNTHETIC-ID\nITEM ₹10.00\nBill date: 2024-02-29\nGRAND TOTAL 10.00\n"
-        "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\nTEST | STRIP; COATED 1 5.00 5.00"
+        "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\nTEST | STRIP; COATED 1 5.00 5.00\n"
+        "SYNTHETIC TAPE 2 4.00 8.00\n"
+        "INVOICE TOTAL 43.00\n"
+        "TEST  DOUBLE SPACING 1 2.00 2.00"
     )
 
 

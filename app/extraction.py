@@ -57,6 +57,7 @@ IDENTITY_ROW = re.compile(
 
 
 OCR_FIELD_BOUNDARY = re.compile(r"([|｜;；]|\t+)")
+OCR_ALIGNED_SPACES = re.compile(r"[ \u00a0\u2007\u202f]{2,}")
 
 
 def drop_labeled_identity_rows(text):
@@ -66,12 +67,23 @@ def drop_labeled_identity_rows(text):
         if IDENTITY_ROW.match(unicodedata.normalize("NFKC", line).lstrip()):
             continue
         parts = OCR_FIELD_BOUNDARY.split(line)
-        for index in range(2, len(parts), 2):
-            if IDENTITY_ROW.match(unicodedata.normalize("NFKC", parts[index]).lstrip()):
-                # Later segments may be a split name, address or identifier. Leave the
-                # prefix untouched, and do not try to recover anything on this suffix.
+        for index in range(0, len(parts), 2):
+            segment = parts[index]
+            if index and IDENTITY_ROW.match(unicodedata.normalize("NFKC", segment).lstrip()):
                 line = "".join(parts[:index - 1]).rstrip()
                 break
+            for boundary in OCR_ALIGNED_SPACES.finditer(segment):
+                # Identity labels are short; bound normalization per aligned gap.
+                suffix = unicodedata.normalize(
+                    "NFKC", segment[boundary.end():boundary.end() + 160],
+                ).lstrip()
+                if IDENTITY_ROW.match(suffix):
+                    # Preserve the bill prefix and leave out the entire remaining suffix.
+                    line = ("".join(parts[:index]) + segment[:boundary.start()]).rstrip()
+                    break
+            else:
+                continue
+            break
         kept.append(line)
     return "\n".join(kept).strip()
 
