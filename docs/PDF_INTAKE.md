@@ -23,3 +23,9 @@ b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31
 ```
 
 For upgrades, check Mozilla's release notes and npm advisories, verify the tarball integrity, copy the same three files into a bumped version directory, update both worker CSP routes and imports, and rerun `tests/test_pdf_capture.py`. Do not add the full viewer, sandbox, or an unpinned worker CDN.
+
+For keyboard-only visual editing, open **Black out an area with the keyboard**,
+set the four edges as whole percentages, check the outlined rectangle and apply
+it. Only the current page is changed. The previous preview for that page and
+consent are cleared; inspect the newly generated JPEG before agreeing to send.
+These controls do not detect personal details automatically.
