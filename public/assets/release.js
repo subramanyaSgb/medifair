@@ -1,4 +1,4 @@
-const MEDIFAIR_VERSION = '0.2.57';
+const MEDIFAIR_VERSION = '0.2.58';
 const releaseInfo = fetch('/healthz', {cache:'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
 function ReleaseVersion() {
   const [info, setInfo] = React.useState(null);
@@ -7,11 +7,20 @@ function ReleaseVersion() {
     releaseInfo.then(value => { if (active) setInfo(value); });
     return () => { active = false; };
   }, []);
-  const outdated = info && info.version !== MEDIFAIR_VERSION;
-  const detail = outdated ? 'Update available. Reload to load the latest release.' :
-    info?.commit ? `Deployment ${info.commit.slice(0,7)}` : `Release ${MEDIFAIR_VERSION}`;
-  return React.createElement('small', {className:'release-version', 'aria-label':'Application version', title:detail},
-    `v${MEDIFAIR_VERSION}${outdated ? ' *' : ''}`);
+  const remote = typeof info?.version==='string' && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(info.version) ?
+    info.version.split('.').map(Number) : null;
+  const local = MEDIFAIR_VERSION.split('.').map(Number);
+  const delta = remote ? remote.map((part,index)=>part-local[index]).find(value=>value!==0) : 0;
+  const outdated = delta > 0;
+  const notice = 'Update available. Finish your current work before reloading.';
+  const detail = outdated ? notice :
+    typeof info?.commit==='string' && info.commit ? `Deployment ${info.commit.slice(0,7)}` : `Release ${MEDIFAIR_VERSION}`;
+  const h = React.createElement;
+  return h('small', {className:'release-version',title:detail},
+    h('span',{className:'visually-hidden'},'Application version '),
+    `v${MEDIFAIR_VERSION}`,
+    outdated && h('span',{'aria-hidden':true},' *'),
+    h('span',{className:'visually-hidden','aria-live':'polite'},outdated ? notice : ''));
 }
 
 function UploadStatus() {
