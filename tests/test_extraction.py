@@ -355,3 +355,41 @@ def test_explicit_identity_after_a_visible_separator_is_not_returned(provider, m
         "GSTIN: SYNTHETIC-ID\nITEM ₹10.00\nBill date: 2024-02-29\nGRAND TOTAL 10.00\n"
         "PATIENT CONSULTATION | FOLLOW-UP 1 20.00 20.00\nTEST | STRIP; COATED 1 5.00 5.00"
     )
+
+
+@pytest.mark.parametrize("provider", ["Groq", "OCR.space"])
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("Patient Name: MOCK NAME\nMobile: MOCK CONTACT", "no_bill_details"),
+        ("PRESCRIPTION\nPATIENT NAME: MOCK TOTAL\nMobile: MOCK CONTACT", "unsupported_document"),
+    ],
+)
+def test_private_text_blocks_backup_and_is_not_bill_evidence(provider, text, code, monkeypatch):
+    import app.extraction as extraction
+
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.setenv("OCR_SPACE_API_KEY", "test-only")
+    seen = []
+    if provider == "Groq":
+        monkeypatch.setenv("GROQ_API_KEY", "test-only")
+
+        def primary(*args):
+            seen.append("Groq")
+            return {"choices": [{"finish_reason": "stop", "message": {
+                "content": json.dumps({"document_type": "bill", "text": text})
+            }}]}
+
+        monkeypatch.setattr(extraction, "call_provider", primary)
+
+    def backup(*args):
+        seen.append("OCR.space")
+        return {"IsErroredOnProcessing": False, "ParsedResults": [{"ParsedText": text}]}
+
+    monkeypatch.setattr(extraction, "call_ocr_space", backup)
+    image = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"pixels").decode()
+    response = client.post("/api/v1/extractions", json={"image": image, "consent": True})
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == code
+    assert "MOCK" not in response.text
+    assert seen == [provider]

@@ -80,6 +80,10 @@ class UnsupportedDocument(ValueError):
     """The reader explicitly identified an unsupported document."""
 
 
+class NoBillDetails(ValueError):
+    """Only explicitly labeled personal text remained before suppression."""
+
+
 def uploads_disabled():
     return os.environ.get("MEDIFAIR_UPLOADS_DISABLED", "").strip().lower() in {"1", "true", "yes"}
 
@@ -206,7 +210,7 @@ def groq_text(result):
     text = transcription["text"]
     if document_type != "bill" or not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
-    return drop_labeled_identity_rows(guard_prescription_heading(text.strip()))
+    return reviewed_provider_text(text)
 
 def ocr_space_text(result):
     if result.get("IsErroredOnProcessing"):
@@ -215,7 +219,15 @@ def ocr_space_text(result):
     text = "\n".join(page.get("ParsedText", "") for page in pages)
     if not isinstance(text, str) or len(text) > MAX_OCR_TEXT:
         raise ValueError("Invalid transcription")
-    return drop_labeled_identity_rows(guard_prescription_heading(text.strip()))
+    return reviewed_provider_text(text)
+
+
+def reviewed_provider_text(text):
+    reviewed = drop_labeled_identity_rows(text)
+    if text.strip() and not reviewed:
+        raise NoBillDetails
+    # Private names, addresses and identifiers cannot be billing evidence.
+    return guard_prescription_heading(reviewed)
 
 
 def guard_prescription_heading(text):
@@ -227,6 +239,15 @@ def guard_prescription_heading(text):
     ):
         raise UnsupportedDocument
     return text
+
+
+def no_bill_details():
+    return failure(
+        "no_bill_details",
+        "The reader did not find bill details after removing labeled personal information. "
+        "Choose an itemised bill and hide personal details before previewing it again.",
+        422,
+    )
 
 
 def unsupported_document():
@@ -291,6 +312,8 @@ async def read_bill_image(image, groq_key, backup_key, mode="bill"):
             groq_failure = failure("no_text", "No text was found. Try a clearer photo.", 422)
         except UnsupportedDocument:
             return unsupported_document()
+        except NoBillDetails:
+            return no_bill_details()
         except HTTPError as exc:
             if exc.code == 401:
                 groq_failure = failure("provider_auth_failed", "Bill reader authentication failed.", 502)
@@ -310,6 +333,8 @@ async def read_bill_image(image, groq_key, backup_key, mode="bill"):
             return failure("no_text", "No text was found. Try a clearer photo.", 422)
         except UnsupportedDocument:
             return unsupported_document()
+        except NoBillDetails:
+            return no_bill_details()
         except (HTTPError, URLError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
             pass
     return groq_failure or failure(
