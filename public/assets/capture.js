@@ -150,6 +150,25 @@ function summaryDetailHints(rows, items, totals) {
   });
 }
 
+// A partial success is not a verified arithmetic result and must not reach export.
+function billReviewResultUsable(report, {lineCount, hasTotal, hasAdjustments}) {
+  const money = value => typeof value === 'string' && /^-?\d+\.\d{2}$/.test(value);
+  const present = value => typeof value === 'string' && !!value.trim();
+  if (report?.source !== 'User-confirmed bill entries' || report.reference_status !== 'unavailable' ||
+      !present(report.checked_on) || report.checked_on !== normalizedPrintedDate(report.checked_on) ||
+      !present(report.scope) || !present(report.total_comparison_scope) || !money(report.total) ||
+      !Array.isArray(report.lines) || report.lines.length !== lineCount ||
+      !report.lines.every(line=>present(line?.description) && money(line.amount) &&
+        money(line.expected_amount) && money(line.difference))) return false;
+  if (hasTotal ? !money(report.printed_total) || !money(report.item_sum_difference) :
+      report.printed_total !== null || report.item_sum_difference !== null) return false;
+  if (!hasAdjustments) return report.adjustments === undefined;
+  return report.adjustments !== null && typeof report.adjustments === 'object' &&
+    !Array.isArray(report.adjustments) && Object.keys(report.adjustments).length > 0 &&
+    Object.entries(report.adjustments).every(([key,value])=>Object.hasOwn(PRINTED_ADJUSTMENT_LABELS,key)&&money(value)) &&
+    money(report.reconciled_total) && money(report.reconciled_difference);
+}
+
 function arithmeticStatus(difference) {
   if (typeof difference !== 'string' || !/^-?\d+\.\d{2}$/.test(difference))
     return {kind:'unavailable', icon:'–', label:'Not compared'};
@@ -976,6 +995,8 @@ class BillCapture extends React.Component {
   async checkItems() {
     const items = this.state.items, adjustments = this.enteredAdjustments();
     if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.readyDate() || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || !this.validAdjustments() || (Object.keys(adjustments).length && !this.state.adjustmentsConfirmed) || this.state.checking) return;
+    const resultExpected = {lineCount:items.length,hasTotal:!!this.state.printedTotal,
+      hasAdjustments:Object.keys(adjustments).length > 0};
     const revision = ++this.reviewVersion;
     this.abortReview();
     if (navigator.onLine === false) {
@@ -992,7 +1013,9 @@ class BillCapture extends React.Component {
       const report = await response.json().catch(() => null);
       if (revision !== this.reviewVersion) return;
       if (request.signal.aborted) this.setState({reviewError:{revision,message:timeoutMessage}});
-      else if (response.ok && Array.isArray(report?.lines)) this.setState({report});
+      else if (response.ok && billReviewResultUsable(report,resultExpected)) this.setState({report});
+      else if (response.ok) this.setState({reviewError:{revision,
+        message:'Bill arithmetic came back incomplete. Your confirmed entries are still here. Check confirmed items again.'}});
       else {
         const hint = response.status === 422 && typeof report?.error?.message === 'string'
           ? report.error.message : 'Bill arithmetic is unavailable right now. Check confirmed items again in a moment.';
