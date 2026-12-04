@@ -129,3 +129,32 @@ test('does not mistake named subtotals, tax, discounts or item counts for compet
   assert.equal(state.printedTotal, '21.00');
   assert.equal(state.totalConfirmed, false);
 });
+
+test('accepts explicitly labelled invoice and bill totals only as unconfirmed suggestions', () => {
+  for (const label of ['INVOICE TOTAL: ₹20.00', 'BILL TOTAL Rs. 20.00']) {
+    const state=prepare('FICTITIOUS ITEM 2 10.00 20.00\n' + label);
+    assert.equal(state.printedTotal, '20.00', label);
+    assert.equal(state.totalConfirmed, false, label);
+    assert.equal(state.totalSource, label);
+    assert.equal(state.items.length, 1);
+  }
+});
+
+test('keeps amount-due and settlement lines out of items and never chooses between them and an invoice total', () => {
+  for (const label of ['AMOUNT DUE: ₹8.00', 'TOTAL AMOUNT DUE 8.00', 'TOTAL PAYABLE 8.00']) {
+    const state=prepare('FICTITIOUS ITEM 2 10.00 20.00\nINVOICE TOTAL 20.00\n' + label);
+    assert.equal(state.printedTotal, '', label);
+    assert.equal(state.totalConfirmed, false);
+    assert.deepEqual(state.items.map(row=>row.description), ['FICTITIOUS ITEM']);
+    assert.ok(state.otherLines.some(row=>row.raw===label), label);
+    assert.equal(prepare(label).printedTotal, '', label);
+  }
+});
+
+test('does not promote settlement entries to items or hide a longer item description', () => {
+  const state=prepare('AMOUNT DUE SAMPLE 2 10.00 20.00\nINVOICE TOTAL 20.00\n' +
+    'AMOUNT PAID Rs. 10.00\nAMOUNT TENDERED 15.00\nCHANGE GIVEN 5.00');
+  assert.equal(state.printedTotal, '20.00');
+  assert.deepEqual(state.items.map(row=>row.description), ['AMOUNT DUE SAMPLE']);
+  assert.equal(state.otherLines.length, 4);
+});

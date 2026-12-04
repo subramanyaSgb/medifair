@@ -53,6 +53,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
 - [x] Leave narrowly recognised misread amount-due lines for manual review instead of guessing an item or total.
 - [x] Keep explicit unreadable total lines in the candidate count; do not infer the amount or confuse labeled tax, discounts, or counts with the total.
+- [x] Suggest unique explicitly labelled invoice or bill totals, but keep potentially post-payment balances separate for manual review.
 - [x] Do not shift quantity or rate when an OCR line could have an extra numeric column; keep the original line for manual review.
 - [x] Allow an optional printed date with strict calendar validation and explicit confirmation; decline to suggest it if the OCR label is generic or more than one date was read.
 - [x] Replay fictional OCR amounts in CI: valid Indian and Western grouping is supported; malformed amounts and signed printed totals remain for manual review.

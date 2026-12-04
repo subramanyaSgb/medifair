@@ -11,9 +11,12 @@ const PRINTED_ADJUSTMENT_LABELS = {
 const BILLING_UNIT_LABELS = Object.freeze({individual:"Individual unit", pack:"Pack", other:"Other printed unit"});
 const OCR_REQUIRES_RENEWED_CONSENT = new Set(['no_bill_details','unsupported_document']);
 // Keep signed and parenthesized amounts in the candidate count, but never suggest them.
-const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–—(\-]\s*)?(?:(?:₹|Rs\.?)\s*)?(?:[+−–—(\-]\s*)?[\d,]+(?:\.\d{1,2})?\s*\)?)$/i;
+const TOTAL_ROW = /^(?:(?:grand|invoice|bill)\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–—(\-]\s*)?(?:(?:₹|Rs\.?)\s*)?(?:[+−–—(\-]\s*)?[\d,]+(?:\.\d{1,2})?\s*\)?)$/i;
 // A narrow OCR lookalike, not a corrected total. Require one amount-like token and no item columns.
 const UNCLEAR_DUE_ROW = /^(?:met\s+payable|net\s+payab1e)\b(?:\s*:\s*|\s+)(?:(?:₹|Rs\.?)\s*)?[+−-]?\d[\d,.]*$/i;
+// A due or payable amount may be a balance after credits or payments, not the whole bill.
+const BALANCE_TOTAL_ROW = /^(?:(?:total\s+)?amount\s+due|total\s+(?:due|payable))\b(?:\s*(?:[:₹+−(0-9-]|rs(?:[.\s]|$)|[\[(]?(?:unreadable|illegible|unclear)\b)|\s*$)/i;
+const SETTLEMENT_ROW = /^(?:amount\s+(?:paid|tendered)|change\s+(?:due|given))\b(?:\s*(?:[:₹+−(0-9-]|rs(?:[.\s]|$))|\s*$)/i;
 const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
 const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
 
@@ -43,12 +46,13 @@ function normalizedOcrMoney(raw) {
 
 // null is not a total line; an empty string is a total candidate with an unreadable value.
 function totalCandidate(raw) {
+  if (BALANCE_TOTAL_ROW.test(raw)) return '';
   const numeric = raw.match(TOTAL_ROW);
   if (numeric) {
     const value = normalizedOcrMoney(numeric[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim());
     return value && enteredMoney(value) ? value : '';
   }
-  const label = raw.match(/^(?:grand\s+total|net\s+payable|total)\b(.*)$/i);
+  const label = raw.match(/^(?:(?:grand|invoice|bill)\s+total|net\s+payable|total)\b(.*)$/i);
   if (!label) return null;
   const tail = label[1].trim();
   // Do not confuse a spelled-out amount or named subtotal with a second amount due.
@@ -732,7 +736,7 @@ class BillCapture extends React.Component {
       }
       const value = totalCandidate(raw);
       if (value !== null) totalCandidates.push({raw,sourcePage,value});
-      if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw) ||
+      if (value !== null || SETTLEMENT_ROW.test(raw) || /^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw) ||
           /^rounding\s*:?\s*(?:(?:₹|Rs\.?)\s*)?[+−-]?\s*[\d,]+(?:\.\d{1,2})?$/i.test(raw)) { otherLines.push({raw,sourcePage}); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
@@ -1119,13 +1123,15 @@ class BillCapture extends React.Component {
               'I checked the printed date against the bill'),
             h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
-            totalsToCheck.length > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
-            totalsToCheck.length === 1 && totalsToCheck[0] === '' && h('p',{className:'review-reminder'},
+            totalsToCheck.length > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the full printed bill total; MediFair won’t pick a total for you.'),
+            totalsToCheck.length === 1 && totalsToCheck[0] === '' && !textLines.some(line=>BALANCE_TOTAL_ROW.test(line)) && h('p',{className:'review-reminder'},
               'The printed total could not be read reliably. Check the bill and enter the total yourself if it is clear.'),
+            textLines.some(line=>BALANCE_TOTAL_ROW.test(line)) && h('p',{className:'review-reminder'},
+              'An amount due or payable can be the balance after a payment. Check the original bill for its full printed total.'),
             textLines.some(line=>UNCLEAR_DUE_ROW.test(line)) && h('p',{className:'review-reminder'},
               'A line may be the amount due, but its label is unclear. Check the bill and enter the printed total yourself; nothing was filled in.'),
             s.summaryHints?.map(({summary,detail})=>h('p',{key:summary,className:'review-reminder'},
-              `Page ${summary} is labelled as a summary and shows the same total as itemised page ${detail}. Compare the pages before entering the printed amount due. No charges were removed.`)),
+              `Page ${summary} is labelled as a summary and shows the same total as itemised page ${detail}. Compare the pages before entering the full printed bill total. No charges were removed.`)),
             questionableDate && h('p',{className:'review-reminder'},'The bill date may be unreadable or invalid. Check it against the original; no date is inferred.'),
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
             s.totalSourcePage && h('button',{type:'button',id:'review-source-total',onClick:e=>this.seeSourcePage(s.totalSourcePage,e.currentTarget)},
