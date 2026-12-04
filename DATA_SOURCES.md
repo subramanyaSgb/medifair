@@ -17,3 +17,9 @@ The app's Sources screen previously labelled fictional Jan Aushadhi/NPPA snapsho
 PMBI?s [copyright notice](https://janaushadhi.gov.in/copyright) says portal material may be reproduced free of charge after permission by email. We therefore cannot publish copied store records in MediFair until permission or another reusable source is confirmed. An independent directory lists stores for PIN 560100, but its records and reuse terms have not been accepted as an authoritative feed.
 
 Bill-image transcription uses Groq vision after explicit consent. The server does not store uploaded images; Groq may retain inference inputs and outputs temporarily for reliability or abuse monitoring under its [data controls](https://console.groq.com/docs/your-data). The service does not use model output as a price reference.
+
+The Sources page can check the running deployment's upload configuration. This
+read sends no bill data and can distinguish a paused or unconfigured upload
+service from an unreachable status endpoint. An enabled setting is not a
+provider uptime check. The backup provider is OCR.space; neither OCR service
+is a source of medicine prices.

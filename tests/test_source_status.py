@@ -1,0 +1,43 @@
+"""FR-74: show known deployment state without claiming live OCR uptime."""
+import os
+
+from playwright.sync_api import expect, sync_playwright
+from test_browser import base_url as base_url
+
+
+def test_sources_can_recheck_and_distinguish_disabled_from_unreachable(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 700}, service_workers="block")
+        service = {"http": 503, "value": {}}
+
+        def response(route):
+            route.fulfill(status=service["http"], json=service["value"])
+
+        page.route("**/healthz", response)
+        page.goto(base_url + "/?screen=sources")
+        status = page.get_by_role("status")
+        expect(status).to_have_text("Could not check current upload status.")
+        expect(page.get_by_text("Groq and OCR.space", exact=False)).to_be_visible()
+        no_price_data = page.get_by_text("No official medicine price dataset", exact=False)
+        expect(no_price_data).to_be_visible()
+
+        service.update(http=200, value={"status": "ok", "uploads_enabled": False, "uploads_disabled": True})
+        button = page.get_by_role("button", name="Check upload status")
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(status).to_have_text("Bill uploads are paused. Samples still work.")
+        expect(button).to_be_focused()
+
+        service["value"] = {"status": "ok", "uploads_enabled": False, "uploads_disabled": False}
+        button.click()
+        expect(status).to_have_text("Bill uploads are not configured on this deployment.")
+
+        service["value"] = {"status": "ok", "uploads_enabled": True, "uploads_disabled": False}
+        button.click()
+        expect(status).to_have_text("Bill uploads are enabled. Provider availability has not been tested.")
+        service["value"] = {"status": "ok", "uploads_enabled": True, "uploads_disabled": True}
+        button.click()
+        expect(status).to_have_text("Could not check current upload status.")
+        assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()

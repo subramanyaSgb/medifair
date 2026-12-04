@@ -29,6 +29,7 @@ function renderNode(node, scope, key) {
   if (node.nodeType !== Node.ELEMENT_NODE) return null;
   const tag = node.localName;
   if (tag === "mf-install") return React.createElement(PwaInstall, {key});
+  if (tag === "mf-upload-status") return React.createElement(UploadStatus, {key});
   if (tag === "mf-version") return React.createElement(ReleaseVersion, {key});
   const children = (values) => Array.from(node.childNodes, (child, i) => renderNode(child, values, i));
   if (tag === "sc-if") {
