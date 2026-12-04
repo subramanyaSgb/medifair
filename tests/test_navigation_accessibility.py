@@ -1,3 +1,4 @@
+import base64
 import os
 
 import pytest
@@ -48,4 +49,32 @@ def test_navigation_places_keyboard_focus_on_new_screen_heading(base_url):  # no
         expect(page.get_by_role("heading", name="Pick a sample bill")).to_be_focused(timeout=1500)
         page.go_back()
         expect(page.get_by_role("heading", name="Is your medicine bill fair?")).to_be_focused()
+        browser.close()
+
+
+def test_preparing_bill_rows_focuses_the_review_heading_without_confirming_items(base_url):  # noqa: F811
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 750})
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(
+            json={"text": "FICTIONAL ITEM 2 10.00 20.00"},
+        ))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "fictional.png", "mimeType": "image/png", "buffer": png}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        prepare = page.get_by_role("button", name="Prepare bill items")
+        prepare.focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("heading", name="Check every item against your photo")).to_be_focused()
+        expect(page.get_by_label("I checked this item against the photo")).not_to_be_checked()
+        expect(page.get_by_role("button", name="Check confirmed items")).to_be_disabled()
         browser.close()
