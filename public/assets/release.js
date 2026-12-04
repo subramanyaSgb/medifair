@@ -1,4 +1,4 @@
-const MEDIFAIR_VERSION = '0.2.71';
+const MEDIFAIR_VERSION = '0.2.72';
 const releaseInfo = fetch('/healthz', {cache:'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
 function ReleaseVersion() {
   const [info, setInfo] = React.useState(null);
@@ -26,10 +26,25 @@ function ReleaseVersion() {
 function UploadStatus() {
   const h = React.createElement;
   const unknown = 'Could not check current upload status.';
+  const offline = 'You’re offline. Reconnect and check upload status again.';
   const [status, setStatus] = React.useState('Checking upload status…');
   const [checking, setChecking] = React.useState(true);
   const request = React.useRef(null);
+  function cancel() {
+    const pending = request.current;
+    request.current = null;
+    pending?.abort();
+  }
+  function showOffline() {
+    cancel();
+    setStatus(offline);
+    setChecking(false);
+  }
   async function check() {
+    if (navigator.onLine === false) {
+      showOffline();
+      return;
+    }
     if (request.current) return;
     const controller = new AbortController();
     request.current = controller;
@@ -52,17 +67,17 @@ function UploadStatus() {
       clearTimeout(timeout);
       if (request.current === controller) {
         request.current = null;
-        setStatus(result);
+        setStatus(navigator.onLine === false ? offline : result);
         setChecking(false);
       }
     }
   }
   React.useEffect(() => {
+    window.addEventListener('offline', showOffline);
     check();
     return () => {
-      const pending = request.current;
-      request.current = null;
-      pending?.abort();
+      window.removeEventListener('offline', showOffline);
+      cancel();
     };
   }, []);
   return h('section',{className:'upload-status','aria-label':'Bill upload status'},

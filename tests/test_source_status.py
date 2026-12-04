@@ -64,3 +64,38 @@ def test_sources_link_to_official_price_help_without_sending_bill_data(base_url,
         assert not external
         assert page.evaluate("document.body.scrollWidth") == width
         browser.close()
+
+
+def test_sources_show_known_offline_without_reusing_an_old_status(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 700}, service_workers="block")
+        requests = []
+
+        def response(route):
+            requests.append(route.request.url)
+            route.fulfill(json={"status": "ok", "uploads_enabled": True, "uploads_disabled": False})
+
+        page.route("**/healthz", response)
+        page.goto(base_url + "/?screen=sources")
+        status = page.get_by_role("status")
+        button = page.get_by_role("button", name="Check upload status")
+        enabled = "Bill uploads are enabled. Provider availability has not been tested."
+        expect(status).to_have_text(enabled)
+        initial_requests = len(requests)
+
+        page.context.set_offline(True)
+        expect(status).to_have_text("You’re offline. Reconnect and check upload status again.")
+        button.focus()
+        page.keyboard.press("Enter")
+        expect(status).to_have_text("You’re offline. Reconnect and check upload status again.")
+        expect(button).to_be_focused()
+        assert len(requests) == initial_requests
+
+        page.context.set_offline(False)
+        expect(status).not_to_have_text(enabled)
+        assert len(requests) == initial_requests
+        page.keyboard.press("Enter")
+        expect(status).to_have_text(enabled)
+        assert len(requests) == initial_requests + 1
+        browser.close()

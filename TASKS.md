@@ -157,6 +157,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Validate origin policy, security headers, MIME handling and prompt-injection defenses.
 - [ ] Verify Vercel payload, timeout, memory and regional constraints for the real extraction pipeline.
 - [x] Show configured upload status and check failures on Sources; never imply provider uptime.
+- [x] Clear stale upload status when Sources goes offline; reconnecting still requires a fresh manual check.
 - [ ] Health reporting for source freshness, disabled rules and upstream availability.
 - [ ] Scrubbed error monitoring, deployment rollback and uptime checks.
   - Repeatable [release smoke and rollback procedure](docs/RELEASE_RUNBOOK.md); production rollback and continuous monitoring have not been exercised.
