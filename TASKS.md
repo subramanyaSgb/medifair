@@ -115,7 +115,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Add verified severity semantics for future source-backed price findings.
 - [x] Draft a neutral billing clarification from server-validated arithmetic, omitting item names and never sending it.
 - [ ] Add source-backed request sections when verified reference rules are available.
-- [ ] Verify current complaint routes and supporting links.
+- [x] Verify and link the NPPA’s official consumer price lookup and complaint information from Sources without transferring bill data.
+- [ ] Verify other applicable complaint routes before any source-backed guidance.
 - [x] Download confirmed arithmetic as a private, on-device A4 PDF with print QA and an accessible HTML alternative.
 - [ ] Include primary source citations for production findings once those rules and references are verified.
 - [x] Offer user-initiated file sharing where supported, with private PDF/HTML downloads and a copyable arithmetic summary.
