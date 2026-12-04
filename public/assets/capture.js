@@ -751,7 +751,7 @@ class BillCapture extends React.Component {
     const explicitDate = dateRows.length === 1 && /^(?:bill|invoice)\s+date\b/i.test(dateRows[0].match[0]) ?
       normalizedPrintedDate(dateRows[0].match[1].trim()) : null;
     this.setState({lineRetry:null,sourceReturn:null,keyboardCrop:null,items:items.slice(0,100),summaryHints,otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalSourcePage:suggestion?.sourcePage||null,
-      dateSourcePage:explicitDate?dateRows[0].sourcePage:null,totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
+      dateSourcePage:explicitDate?dateRows[0].sourcePage:null,totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''},()=>this.reviewHeading.current?.focus());
   }
   photoPoint(event) {
     const rect = this.reviewPhoto.current.getBoundingClientRect();

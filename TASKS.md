@@ -66,6 +66,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Keep source page numbers for suggested and manually promoted OCR lines from unedited multi-page transcription, including after OCR retry.
 - [x] Link unambiguous suggested dates and totals to their PDF pages; clear the link when its value or transcription changes.
 - [x] On PDF source jumps, move focus to the selected page and provide a keyboard path back to the originating review control.
+- [x] Focus the review heading after preparing bill rows; do not change any confirmation.
 - [x] Link invalid line amounts, quantities, printed total, and adjustments to exact correction hints without relaxing confirmation.
 - [x] Restore the original PDF reading and page links before preparing items, without sending the bill again.
 - [x] Flag a matching total between an explicitly labelled summary and one itemised page; never choose the amount or remove a charge.
