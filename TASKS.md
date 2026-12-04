@@ -154,6 +154,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Evaluate any consented private bills outside the public repository.
 - [ ] Publish measured recall, match precision, false flags, abstention, cost and latency.
 - [ ] Calibrate PRD targets against measured results.
+- [x] Record a repeatable [local cold-start browser baseline](docs/BROWSER_PERFORMANCE_BASELINE.md) and guard against eager PDF-engine loading.
 - [ ] Verify mobile performance budgets and WCAG 2.2 AA.
 - [ ] Test Android Chrome, desktop Chrome/Edge/Firefox and iOS Safari.
 - [ ] Confirm permission and clinical-review release prerequisites.

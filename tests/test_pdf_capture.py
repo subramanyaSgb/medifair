@@ -48,6 +48,8 @@ def test_one_page_pdf_is_local_and_only_exact_redacted_jpeg_leaves_after_consent
         page.route("**/api/v1/extractions", provider)
         page.goto(base_url + "/?screen=capture")
         picker = page.get_by_label("Choose bill photo or PDF")
+        expect(picker).to_be_visible()
+        assert not any("/pdfjs-" in url for url in requests), "PDF engine must stay off the initial screen."
         picker.set_input_files(
             {"name": "synthetic.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf()}
         )
@@ -55,6 +57,7 @@ def test_one_page_pdf_is_local_and_only_exact_redacted_jpeg_leaves_after_consent
         read = page.get_by_role("button", name="Read redacted bill")
         expect(preview_button).to_be_enabled(timeout=15000)
         expect(read).to_be_disabled()
+        assert any("/pdfjs-" in url for url in requests), "Choosing the PDF should load the local engine."
         assert not sent
         canvas = page.locator("canvas")
         assert canvas.evaluate("canvas => canvas.width") == 640
