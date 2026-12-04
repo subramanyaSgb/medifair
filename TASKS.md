@@ -37,7 +37,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Drop explicitly labeled identity rows from either OCR provider before returning text; do not log bill contents in MediFair.
 - [ ] Validate broader personal-data suppression for unlabeled, embedded or multilingual fields; on-device redaction remains required.
 - [x] Flag missing/invalid core fields, per-line arithmetic, multiple total candidates and suspicious visible bill dates for manual review.
-- [ ] Validate full extracted field sets and support explicit confirmation of dates.
+- [x] Allow an optional printed date with strict calendar validation and explicit confirmation; decline to suggest it if the OCR label is generic or more than one date was read.
+- [ ] Validate the remaining full extracted field set.
 - [ ] One targeted retry for unreadable or inconsistent fields.
 - [ ] Bind real extraction to editable review cards with original image crops.
 - [x] Add/delete missed or incorrect lines and reset confirmation after edits.

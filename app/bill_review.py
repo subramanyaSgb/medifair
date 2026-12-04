@@ -1,17 +1,30 @@
 """Deterministic arithmetic on confirmed entries; no inferred medicine matches."""
 
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, StringConstraints
 
 router = APIRouter()
 Money = Annotated[Decimal, Field(ge=0, le=100000000, max_digits=11, decimal_places=2)]
 SignedMoney = Annotated[Decimal, Field(ge=-100000000, le=100000000, max_digits=11, decimal_places=2)]
 Quantity = Annotated[Decimal, Field(gt=0, le=100000, max_digits=9, decimal_places=3)]
+
+
+def parse_printed_date(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError("Use a printed date in YYYY-MM-DD format")
+    printed = date.fromisoformat(value)
+    if printed.year < 1000:
+        raise ValueError("Unsupported bill year")
+    return printed
+
+
+PrintedDate = Annotated[date, BeforeValidator(parse_printed_date)]
 
 
 class BillLine(BaseModel):
@@ -42,6 +55,8 @@ class BillReview(BaseModel):
     total_confirmed: StrictBool = False
     adjustments: PrintedAdjustments | None = None
     adjustments_confirmed: StrictBool = False
+    bill_date: PrintedDate | None = None
+    date_confirmed: StrictBool = False
 
 
 def money(value):
@@ -58,6 +73,13 @@ def review_bill(bill: BillReview):
                     "message": "Confirm every item against the photo first.",
                 }
             },
+            status_code=422,
+        )
+    if bill.bill_date is not None and not bill.date_confirmed:
+        return JSONResponse(
+            {"error": {
+                "code": "unconfirmed_date", "message": "Confirm the printed date against the bill first."
+            }},
             status_code=422,
         )
     if bill.printed_total is not None and not bill.total_confirmed:
@@ -107,6 +129,8 @@ def review_bill(bill: BillReview):
             for line in bill.lines
         ],
     }
+    if bill.bill_date is not None:
+        report["bill_date"] = bill.bill_date.isoformat()
     if adjustments and bill.printed_total is not None:
         reconciled = item_total + sum(adjustments.values(), Decimal(0))
         report.update(

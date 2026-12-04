@@ -99,5 +99,29 @@ def test_printed_total_requires_confirmation_and_uses_decimal_arithmetic():
 
 def test_release_metadata():
     result = client.get("/healthz").json()
-    assert result["version"] == "0.2.26"
+    assert result["version"] == "0.2.27"
     assert result["price_references_verified"] is False
+
+
+def test_optional_bill_date_must_be_real_and_explicitly_confirmed():
+    bill = {"lines": [{
+        "description": "TEST ITEM", "quantity": "1", "unit_price": "10.00",
+        "amount": "10.00", "confirmed": True,
+    }]}
+    assert "bill_date" not in client.post("/api/v1/bill-reviews", json=bill).json()
+    for value in ["2025-02-29", "31/03/2026", 1774915200, "2026-03-31T00:00:00", "0999-01-01"]:
+        invalid = client.post(
+            "/api/v1/bill-reviews", json={**bill, "bill_date": value, "date_confirmed": True}
+        )
+        assert invalid.status_code == 422
+
+    unconfirmed = client.post("/api/v1/bill-reviews", json={**bill, "bill_date": "2024-02-29"})
+    assert unconfirmed.status_code == 422
+    assert unconfirmed.json()["error"]["code"] == "unconfirmed_date"
+
+    confirmed = client.post(
+        "/api/v1/bill-reviews", json={**bill, "bill_date": "2024-02-29", "date_confirmed": True}
+    )
+    assert confirmed.status_code == 200
+    assert confirmed.json()["bill_date"] == "2024-02-29"
+    assert confirmed.json()["reference_status"] == "unavailable"
