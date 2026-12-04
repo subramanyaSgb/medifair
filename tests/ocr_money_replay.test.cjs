@@ -52,3 +52,31 @@ test('a signed OCR total prevents choosing a different positive total', () => {
   assert.equal(state.printedTotal, '');
   assert.equal(state.totalConfirmed, false);
 });
+
+test('only offers unique explicitly labeled unsigned bill-level tax and discount totals', () => {
+  const suggest = text => JSON.parse(vm.runInNewContext(
+    app + '\nJSON.stringify(suggestedBillAdjustments(text));', {React:{Component:class {}},text}
+  ));
+  assert.deepEqual(suggest('ITEM 1 25.00 25.00\nTOTAL TAX: ₹2.00\nTOTAL DISCOUNT: Rs. 1.00\nTOTAL 26.00'),
+    {tax:'2.00',discount:'1.00'});
+  assert.deepEqual(suggest('CGST 1.50\nSGST 1.50\nTAX 3.00\nDISCOUNT 2.00'), {});
+  assert.deepEqual(suggest('TOTAL TAX 1.25\nTOTAL TAX UNREADABLE\nTOTAL DISCOUNT (2.00)'), {});
+  assert.deepEqual(suggest('TOTAL TAX 1.25\nTOTAL TAX 1.25\nTOTAL DISCOUNT -2.00'), {});
+  assert.deepEqual(suggest('TOTAL TAX 1,2.00\nTOTAL DISCOUNT 5%'), {});
+});
+
+test('preserves the printed sign only for a clearly labeled rounding amount', () => {
+  const suggest = text => JSON.parse(vm.runInNewContext(
+    app + '\nJSON.stringify(suggestedBillAdjustments(text));', {React:{Component:class {}},text}
+  ));
+  assert.deepEqual(suggest('ROUND OFF: ₹−0.02'), {rounding:'-0.02'});
+  assert.deepEqual(suggest('ROUNDING +0.01'), {rounding:'+0.01'});
+  assert.deepEqual(suggest('ROUND OFF -0.02\nROUNDING UNCLEAR'), {});
+  assert.deepEqual(suggest('ROUNDING (0.02)\nTOTAL TAX -0.02'), {});
+});
+
+test('a name starting with rounding is not mistaken for a bill adjustment', () => {
+  const state = prepare('ROUNDING TEST 1.005 1.00 1.01\nROUNDING -0.01\nTOTAL 1.00');
+  assert.deepEqual(state.items.map(row=>row.description), ['ROUNDING TEST']);
+  assert.ok(state.otherLines.some(row=>row.raw==='ROUNDING -0.01'));
+});
