@@ -12,7 +12,7 @@ or a guarantee about provider retention.
 | Real arithmetic | Show editable suggestions and their provenance. Require the reader to check each item and any optional total, date or adjustments. Invalidate results after relevant edits. | The bill-review endpoint validates confirmation and decimal inputs and computes arithmetic. It does not derive a tax rate, convert packs, or assert a market or legal price. |
 | Room-count check | Collect explicitly entered dates and nights/counts. | The hospital-review endpoint reports conditional date-count arithmetic, not a hospital policy or verified billing violation. |
 | Export | Create reports and a clarification draft from the current confirmed review. Exclude raw OCR text and original photos. Sharing is user initiated. | No production report or letter storage endpoint; the browser does not send the draft. |
-| Availability | Show upload configuration states without treating them as provider uptime; keep price references unavailable. | Health reports the deployment version and configuration. The upload pause switch acts before OCR. Neither route serves bill history. |
+| Availability | Show upload configuration states without treating them as provider uptime; keep price references unavailable. | Health reports the deployment version and configuration. A fresh, bounded configuration check precedes each consented image upload. If paused or unknown, keep the image local and ask for fresh consent before retry. The server enforces the pause again before consuming a request body; the browser check does not guarantee provider availability. Neither route serves bill history. |
 
 ## Boundary for later price rules
 
