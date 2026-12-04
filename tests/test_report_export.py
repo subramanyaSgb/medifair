@@ -104,6 +104,7 @@ def test_web_share_passes_only_the_current_confirmed_html_file(base_url):
           Object.defineProperty(navigator,'canShare',{value:data=>data.files[0].type==='text/html'});
           Object.defineProperty(navigator,'share',{value:async data=>{
             window.sharedReport={name:data.files[0].name,text:await data.files[0].text()};
+            document.documentElement.dataset.testShareReady="yes";
           }});
         })()""")
         page.route("**/api/v1/extractions", lambda route: route.fulfill(
@@ -126,7 +127,7 @@ def test_web_share_passes_only_the_current_confirmed_html_file(base_url):
         page.get_by_label("I checked the other OCR lines for missed items").check()
         page.get_by_role("button", name="Check confirmed items").click()
         page.get_by_role("button", name="Share report file").click()
-        page.wait_for_function("window.sharedReport !== undefined")
+        expect(page.locator("html")).to_have_attribute("data-test-share-ready", "yes")
         shared = page.evaluate("window.sharedReport")
         assert shared["name"] == "medifair-arithmetic-report.html"
         assert "FICTIONAL A" in shared["text"]
