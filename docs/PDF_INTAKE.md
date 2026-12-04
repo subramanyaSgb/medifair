@@ -34,3 +34,8 @@ If you change the extracted text before preparing items, **Restore original PDF
 reading** replaces your edits with the OCR text and its page links without
 resending the bill. The original reading is kept only in this review session
 and is discarded when you clear or replace the bill or edit the image.
+
+If the browser already knows it is offline, MediFair does not send the
+next image. It preserves local previews and completed page reads, and
+requires a fresh consent check before resuming. A connection loss after
+an image was sent cannot recall that image.

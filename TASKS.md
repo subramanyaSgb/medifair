@@ -30,6 +30,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Burn redactions into pixels, strip metadata through canvas JPEG re-encoding, and require an exact outgoing-image preview before consent and upload.
 - [x] Render and redact each PDF page locally, require exact JPEG previews for all pages, and restart interrupted OCR at the first unread page.
 - [x] Show upload progress when available, permit cancellation while reading, and retry after network, timeout or provider failures without selecting the photo again.
+- [x] If known offline, keep local previews and pause before sending the next image; renew consent and resume unchanged PDFs from the first unread page.
 - [x] Reject unsupported file formats and block documents identified as prescriptions; require the user to confirm an itemised bill before OCR.
 - [x] Allow keyboard-only visual blackout by whole-percent edges, repainting locally and requiring new exact-preview consent.
 - [ ] Validate camera intake and native HEIC on physical Android/iOS devices, and measure prescription detection for unclear handwriting.

@@ -527,6 +527,11 @@ class BillCapture extends React.Component {
       this.setState({lineRetry:null,preparedImage:image,previewUrl:this.photoUrl(image),sourceReturn:null,consent:false,text:'',pageLineStarts:null,items:null,keyboardCrop:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalSourcePage:null,dateSourcePage:null,totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null,error:'',retryable:false,readPhase:''});
     } catch { this.setState({error:'Could not prepare this photo. Choose another JPEG or PNG.'}); }
   }
+  pauseReadingOffline(message) {
+    this.request = null;
+    this.setState({busy:false,readPhase:'',error:message+' Reconnect, review the preview and agree again.',
+      retryable:true,consent:false});
+  }
   readPages() {
     const s = this.state;
     if (!s.consent || s.busy || !s.pagePreviews.every(Boolean)) return;
@@ -551,6 +556,10 @@ class BillCapture extends React.Component {
           reviewUrls:previews.map(entry=>entry.url), reviewIndex:0, reviewImage:previews[0].url,
           photoReady:false, provider:'', pagePreviews:previews.map(()=>null)});
         this.completedReads = [];
+        return;
+      }
+      if (navigator.onLine === false) {
+        this.pauseReadingOffline(`You’re offline. Page ${index+1} was not sent.`);
         return;
       }
       const request = this.request = new XMLHttpRequest();
@@ -634,6 +643,10 @@ class BillCapture extends React.Component {
   read() {
     if (this.pages.length) { this.readPages(); return; }
     if (!this.state.ready || !this.state.preparedImage || !this.state.consent || this.state.busy) return;
+    if (navigator.onLine === false) {
+      this.pauseReadingOffline('You’re offline. This image was not sent.');
+      return;
+    }
     const image = this.state.preparedImage;
     const request = new XMLHttpRequest(), token = ++this.requestToken;
     this.request = request;

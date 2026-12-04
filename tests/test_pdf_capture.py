@@ -468,3 +468,59 @@ def test_privacy_rejection_renews_consent_and_resumes_pdf(base_url, multi_page):
         expect(output).to_have_value(first_page + "LATER ITEM 1 10.00 10.00")
         assert len(attempts) == reject_at + 1
         browser.close()
+
+
+@pytest.mark.parametrize("kind", ["photo", "pdf", "interrupted-pdf"])
+def test_known_offline_read_stays_local_and_requires_fresh_consent(base_url, kind):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 360, "height": 800})
+        sent = []
+
+        def reader(route):
+            sent.append(route.request.post_data_json)
+            if kind == "interrupted-pdf" and len(sent) == 1:
+                page.context.set_offline(True)
+            route.fulfill(json={"text": f"SYNTHETIC ITEM {len(sent)} 1 2.00 2.00"})
+
+        page.route("**/api/v1/extractions", reader)
+        page.goto(base_url + "/?screen=capture")
+        picker = page.get_by_label("Choose bill photo or PDF")
+        if kind == "photo":
+            pixels = base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+            picker.set_input_files({"name": "synthetic.png", "mimeType": "image/png", "buffer": pixels})
+        else:
+            picker.set_input_files(
+                {"name": "synthetic.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+            )
+        preview = page.get_by_role("button", name="Preview exact image")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        if kind != "photo":
+            page.get_by_role("button", name="Page 2", exact=True).click()
+            preview.click()
+
+        consent = page.get_by_role("checkbox")
+        read = page.get_by_role("button", name="Read redacted bill")
+        if kind != "interrupted-pdf":
+            page.context.set_offline(True)
+        consent.check()
+        read.click()
+        expect(page.get_by_role("status").first).to_contain_text("You’re offline.")
+        expect(consent).not_to_be_checked()
+        retry = page.get_by_role("button", name="Retry reading")
+        expect(retry).to_be_disabled()
+        assert len(sent) == (1 if kind == "interrupted-pdf" else 0)
+        page.context.set_offline(False)
+        expect(retry).to_be_disabled()
+        consent.check()
+        retry.click()
+        expected = "SYNTHETIC ITEM 1 1 2.00 2.00"
+        if kind != "photo":
+            expected += "\n\nSYNTHETIC ITEM 2 1 2.00 2.00"
+        expect(page.get_by_label("Extracted bill text")).to_have_value(expected)
+        assert len(sent) == (1 if kind == "photo" else 2)
+        assert all(item["consent"] and item["image"].startswith("data:image/jpeg;base64,") for item in sent)
+        browser.close()
