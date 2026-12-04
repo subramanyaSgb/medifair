@@ -190,6 +190,7 @@ class BillCapture extends React.Component {
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
     this.filePicker = React.createRef();
+    this.ocrInput = React.createRef();
     this.clearButton = React.createRef();
     this.clearDialog = React.createRef();
     this.keepButton = React.createRef();
@@ -207,6 +208,7 @@ class BillCapture extends React.Component {
     this.nextItem = 1;
     this.pages = [];
     this.completedReads = [];
+    this.originalPdfRead = null;
     this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,lineRetry:null,hospitalReset:0,pdfPreparing:false,pdfError:'',shareNotice:''};
   }
   componentWillUnmount() { this.pdfJob = null; this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.abortLineRetry(); this.abortReview(); this.clearPageCanvases(); this.clearPhotoUrls(); }
@@ -247,6 +249,7 @@ class BillCapture extends React.Component {
     for (const page of this.pages) page.width = page.height = 0;
     this.pages = [];
     this.completedReads = [];
+    this.originalPdfRead = null;
   }
   copyCanvas(source, target) {
     target.width = source.width; target.height = source.height;
@@ -369,6 +372,7 @@ class BillCapture extends React.Component {
     }
   }
   invalidateImage() {
+    this.originalPdfRead = null;
     this.abortLineRetry();
     this.abortReview();
     this.reviewVersion++;
@@ -494,6 +498,7 @@ class BillCapture extends React.Component {
           return start;
         });
         this.request = null;
+        this.originalPdfRead = parts.length>1 ? {text,pageLineStarts} : null;
         this.setState({text, pageLineStarts, busy:false, readPhase:'', error:'', retryable:false, consent:false,
           reviewUrls:previews.map(entry=>entry.url), reviewIndex:0, reviewImage:previews[0].url,
           photoReady:false, provider:'', pagePreviews:previews.map(()=>null)});
@@ -539,6 +544,21 @@ class BillCapture extends React.Component {
     };
     this.setState({busy:true,error:'',retryable:false});
     send(completed.length);
+  }
+  editReadText(text, pageLineStarts = null, afterEdit) {
+    this.reviewVersion++;
+    this.abortLineRetry();
+    this.abortReview();
+    this.clearItemPhotos();
+    this.setState({lineRetry:null,text,pageLineStarts,items:null,otherLines:[],otherLinesReviewed:false,
+      summaryHints:[],tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',
+      dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,
+      selectingItem:null,photoRect:null},afterEdit);
+  }
+  restorePdfReading() {
+    const original = this.originalPdfRead;
+    if (!original || this.state.busy || this.state.items!==null || this.state.pageLineStarts) return;
+    this.editReadText(original.text,original.pageLineStarts,()=>this.ocrInput.current?.focus());
   }
   changeReviewPage(index) {
     if (index === this.state.reviewIndex || !this.state.reviewUrls[index]) return;
@@ -1033,7 +1053,16 @@ class BillCapture extends React.Component {
           h('button',{className:'capture-primary',disabled:!previewReady||!s.consent||s.busy,onClick:()=>this.read()},s.busy?'Reading bill…':s.retryable?'Retry reading':'Read redacted bill'),
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
-          s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.abortLineRetry();this.clearItemPhotos();this.setState({lineRetry:null,text:e.target.value,pageLineStarts:null,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Keep each separate charge. Correct only confirmed reading mistakes; compare possible repeats with the original before removing anything.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
+          (s.text || this.originalPdfRead) && h('div',null,h('h2',null,'Check the extracted text'),
+            h('textarea',{ref:this.ocrInput,'aria-label':'Extracted bill text',value:s.text,
+              onChange:e=>this.editReadText(e.target.value)}),
+            h('p',null,multi
+              ?'Check the reading against every page. Keep each separate charge. Correct only confirmed reading mistakes; compare possible repeats with the original before removing anything.'
+              :'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),
+            this.originalPdfRead && !s.pageLineStarts && s.items===null && h('div',null,
+              h('p',null,'Restore replaces the text you typed with the original PDF reading and its page links. It does not send the bill again.'),
+              h('button',{type:'button',disabled:s.busy,onClick:()=>this.restorePdfReading()},'Restore original PDF reading')),
+            h('button',{disabled:!s.text.trim()||s.busy,onClick:()=>this.prepare()},'Prepare bill items')))),
       this.renderItems(), h(HospitalRoomCheck,{key:s.hospitalReset}));
   }
 }
