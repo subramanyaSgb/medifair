@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MediFair - Medicine bill checker</title>
-<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.78">
+<link rel="stylesheet" href="/assets/fonts.css"><link rel="stylesheet" href="/assets/app.css?v=0.2.79">
 <script defer src="/assets/react.js"></script><script defer src="/assets/react-dom.js"></script>
-<script defer src="/assets/release.js?v=0.2.78"></script><script defer src="/assets/pwa.js?v=0.2.78"></script><script defer src="/assets/view.js?v=0.2.78"></script><script defer src="/assets/hospital-room.js?v=0.2.78"></script><script defer src="/assets/arithmetic-pdf.js?v=0.2.78"></script><script defer src="/assets/capture.js?v=0.2.78"></script><script defer src="/assets/medifair.js?v=0.2.78"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
+<script defer src="/assets/release.js?v=0.2.79"></script><script defer src="/assets/pwa.js?v=0.2.79"></script><script defer src="/assets/view.js?v=0.2.79"></script><script defer src="/assets/hospital-room.js?v=0.2.79"></script><script defer src="/assets/arithmetic-pdf.js?v=0.2.79"></script><script defer src="/assets/capture.js?v=0.2.79"></script><script defer src="/assets/medifair.js?v=0.2.79"></script><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0E5E50"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="MediFair"><link rel="apple-touch-icon" href="/assets/icons/icon-192.png"></head>
 <body><main id="app"></main><pre id="print-letter"></pre><template id="bill-screen"><div style="width: 100%; height: 100%; position: relative; display: flex; flex-direction: column; overflow: hidden; background: #F4F5F1; color: #15201C; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 15px; line-height: 1.45">
 
 <header class="app-header" style="flex-shrink: 0; background: #FFFFFF; border-bottom: 1px solid #E3E6E1">
@@ -24,9 +24,9 @@ Clear bill
 </button>
 </sc-if>
 <sc-if value="{{showLang}}">
-<button type="button" onClick="{{langNote}}" aria-label="Change language" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #DCE0DA; background: #FFFFFF; color: #3D4A45; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">
+<button type="button" onClick="{{langNote}}" aria-label="English: language availability" style="height: 36px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border: 1px solid #DCE0DA; background: #FFFFFF; color: #3D4A45; border-radius: 999px; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer">
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"></path></svg>
-EN
+English
 </button>
 </sc-if>
 </div>
