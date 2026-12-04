@@ -10,7 +10,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [x] Adapt the interface for mobile, tablet and desktop browsers.
 - [ ] Review every screen at 320, 360, 390, 768, 1024 and 1440 pixels, including long names and validation errors.
 - [ ] Keyboard navigation, modal focus management, screen-reader announcements, contrast and 200% zoom verification.
-- [ ] Clear loading, empty, offline, retry and error states for real services.
+- [x] Announce arithmetic review progress, result and connection failures; retry preserves confirmed items.
+- [ ] Complete loading, empty, offline and error-state coverage for all other services.
 - [ ] Replace synthetic capture, Kendra and source-status behavior as each service becomes available.
 - [ ] Decide and document the production UI/API boundary. Move production price decisions into shared server-side deterministic services.
 - [ ] Retire the older classic UI after production parity is verified.
