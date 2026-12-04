@@ -49,7 +49,16 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
         page.mouse.down()
         page.mouse.move(box["x"] + box["width"] * 0.72, box["y"] + box["height"] * 0.42)
         page.mouse.up()
-        page.get_by_role("button", name="Re-read this photo area").click()
+        confirmed = page.get_by_label("I checked this item against the photo")
+        confirmed.check()
+        reopen = page.get_by_role("button", name="Re-read this photo area")
+        reopen.press("Enter")
+        consent = page.get_by_label("I inspected this exact crop")
+        expect(consent).to_be_focused()
+        page.get_by_role("button", name="Close re-read").press("Enter")
+        expect(reopen).to_be_focused()
+        reopen.press("Enter")
+        expect(consent).to_be_focused()
         retry = page.get_by_role("button", name="Send this crop for re-reading")
         expect(retry).to_be_disabled()
         crop = page.get_by_alt_text("Exact JPEG crop for re-reading")
@@ -58,12 +67,12 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
             return btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
         }""")
         assert len(sent) == 1
-        consent = page.get_by_label("I inspected this exact crop")
         page.context.set_offline(True)
         consent.check()
         retry.click()
         expect(page.get_by_text("You’re offline. This crop was not sent.", exact=False)).to_be_visible()
         expect(consent).not_to_be_checked()
+        expect(consent).to_be_focused()
         expect(retry).to_be_disabled()
         expect(crop).to_be_visible()
         assert len(sent) == 1
@@ -72,15 +81,22 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
         consent.check()
         retry.click()
         expect(page.get_by_text("NEW OCR TEXT 1 3.00 3.00", exact=True)).to_be_visible()
+        notice = page.get_by_text("Re-read suggestion is ready.", exact=False)
+        expect(notice).to_have_attribute("role", "status")
         assert len(sent) == 2
         assert sent[1] == {
             "image": f"data:image/jpeg;base64,{bytes_text}", "consent": True, "mode": "line_retry"
         }
         assert sent[0]["image"] != sent[1]["image"]
         expect(page.get_by_label("Description", exact=True)).to_have_value("SAMPLE LINE")
-        expect(page.get_by_label("I checked this item against the photo")).not_to_be_checked()
+        expect(confirmed).to_be_checked()
         expect(retry).to_have_count(0)
-        expect(page.get_by_role("button", name="Re-read this photo area")).to_be_disabled()
+        expect(reopen).to_be_disabled()
+        close = page.get_by_role("button", name="Close re-read")
+        expect(close).to_be_focused()
+        close.press("Enter")
+        expect(page.get_by_label("Description", exact=True)).to_be_focused()
+        assert len(sent) == 2
         browser.close()
 
 

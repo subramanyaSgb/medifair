@@ -877,24 +877,32 @@ class BillCapture extends React.Component {
   openLineRetry(item) {
     const blob = this.cropBlobs.get(item.photoCrop);
     if (this.retryUsed || !blob || blob.size > 1000000) return;
-    this.setState({lineRetry:{itemId:item.id,url:item.photoCrop,consent:false,status:'preview',text:''}});
+    this.setState({lineRetry:{itemId:item.id,url:item.photoCrop,consent:false,status:'preview',text:''}},
+      ()=>document.getElementById('crop-retry-consent-' + item.id)?.focus());
   }
   closeLineRetry() {
+    const itemId = this.state.lineRetry?.itemId;
     this.abortLineRetry();
-    this.setState({lineRetry:null});
+    this.setState({lineRetry:null},()=>{
+      const trigger = document.getElementById('crop-retry-open-' + itemId);
+      if (trigger && !trigger.disabled) trigger.focus();
+      else this.focusItemDescription(itemId);
+    });
   }
   async readLineRetry() {
     const retry = this.state.lineRetry, blob = retry && this.cropBlobs.get(retry.url);
     if (!blob || !retry.consent || retry.status !== 'preview' || this.retryUsed) return;
     if (navigator.onLine === false) {
-      this.setState({lineRetry:{...retry,consent:false,offline:true}});
+      this.setState({lineRetry:{...retry,consent:false,offline:true}},
+        ()=>document.getElementById('crop-retry-consent-' + retry.itemId)?.focus());
       return;
     }
     this.retryUsed = true;
     const controller = new AbortController();
     this.retryRequest = controller;
     const timer = setTimeout(()=>controller.abort(),35000);
-    this.setState({lineRetry:{...retry,status:'reading',consent:false,offline:false}});
+    this.setState({lineRetry:{...retry,status:'reading',consent:false,offline:false}},
+      ()=>document.getElementById('crop-retry-close-' + retry.itemId)?.focus());
     try {
       // Encode the very Blob used by the visible JPEG preview, not the whole page.
       const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -919,21 +927,26 @@ class BillCapture extends React.Component {
   renderLineRetry(h,item) {
     const retry = this.state.lineRetry;
     if (!retry || item.id !== retry.itemId) return null;
+    const announcement = retry.status==='reading'
+      ? 'Re-reading this crop. Canceling may not stop a provider that already received it.'
+      : retry.status==='failed'
+        ? 'The crop could not be read again. Compare the line with the bill and enter the values manually.'
+        : retry.status==='done'
+          ? 'Re-read suggestion is ready. No item values were changed.'
+          : retry.offline ? 'You’re offline. This crop was not sent. Reconnect, review the crop and confirm again.' : '';
     return h('div',{className:'outgoing-preview'},
       retry.status==='preview' && h(React.Fragment,null,
         h('img',{src:retry.url,alt:'Exact JPEG crop for re-reading'}),
         h('p',null,'One re-read per bill. Only this cropped JPEG is sent to Groq or the OCR.space backup. The same privacy notices apply. Do not send if any private details are visible.'),
-        h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:retry.consent,
+        h('label',{className:'item-confirm'},h('input',{id:'crop-retry-consent-' + item.id,type:'checkbox',checked:retry.consent,
           onChange:e=>this.setState({lineRetry:{...retry,consent:e.target.checked}})}),
           'I inspected this exact crop, found no private details and agree to send it for re-reading'),
-        h('button',{type:'button',disabled:!retry.consent,onClick:()=>this.readLineRetry()},'Send this crop for re-reading'),
-        h('p',{role:'status'},retry.offline?'You’re offline. This crop was not sent. Reconnect, review the crop and confirm again.':'')),
-      retry.status==='reading' && h('p',{role:'status'},'Re-reading this crop. Canceling may not stop a provider that already received it.'),
-      retry.status==='failed' && h('p',{role:'status'},'The crop could not be read again. Compare the line with the bill and enter the values manually.'),
+        h('button',{type:'button',disabled:!retry.consent,onClick:()=>this.readLineRetry()},'Send this crop for re-reading')),
+      h('p',{role:'status'},announcement),
       retry.status==='done' && h(React.Fragment,null,
         h('p',null,'Re-read suggestion. Compare it with the bill and edit the fields yourself; nothing was changed.'),
         h('pre',{className:'retry-result'},retry.text)),
-      h('button',{type:'button',onClick:()=>this.closeLineRetry()},retry.status==='reading'?'Cancel crop re-reading':'Close re-read'));
+      h('button',{id:'crop-retry-close-' + item.id,type:'button',onClick:()=>this.closeLineRetry()},retry.status==='reading'?'Cancel crop re-reading':'Close re-read'));
   }
   updateItem(id, key, value) {
     this.reviewVersion++;
@@ -1192,7 +1205,7 @@ class BillCapture extends React.Component {
             item.photoCrop ? h('img',{className:'item-photo-crop',src:item.photoCrop,alt:`Photo area for item ${index+1}`}) : h('p',{className:'item-photo-empty'},'Use the full photo or attach the matching area.'),
             h('button',{type:'button',disabled:!s.photoReady,onClick:()=>{this.setState({selectingItem:item.id,keyboardCrop:null,photoRect:null,error:''});this.reviewPhoto.current?.scrollIntoView({block:'center'});}},`Select photo area for item ${index+1}`),
             this.renderKeyboardCrop(h,s,item.id,index),
-            item.photoCrop && h('button',{type:'button',disabled:this.retryUsed||!this.cropBlobs.has(item.photoCrop)||
+            item.photoCrop && h('button',{id:'crop-retry-open-' + item.id,type:'button',disabled:this.retryUsed||!this.cropBlobs.has(item.photoCrop)||
               this.cropBlobs.get(item.photoCrop).size>1000000,onClick:()=>this.openLineRetry(item)},'Re-read this photo area'),
             this.renderLineRetry(h,item),
             item.raw && h('p',{className:'raw-line'},`OCR line: ${item.raw}`),
