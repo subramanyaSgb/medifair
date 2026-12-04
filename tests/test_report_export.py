@@ -147,3 +147,63 @@ def test_web_share_passes_only_the_current_confirmed_html_file(base_url):
         assert "PRIVATE OCR HEADER" not in shared["text"]
         assert "data:image" not in shared["text"]
         browser.close()
+
+
+def test_old_pdf_work_cannot_block_a_newly_checked_report(base_url):
+    image = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(accept_downloads=True)
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={
+            "text": "FICTIONAL REPORT LINE 2 10.00 20.00",
+        }))
+        page.goto(base_url + "/?screen=capture")
+        page.evaluate("""() => {
+            const renderer = MediFairArithmeticPdf;
+            window.pdfRendering = [];
+            window.finishOldPdf = null;
+            globalThis.MediFairArithmeticPdf = {create: (report, isCurrent) => {
+                window.pdfRendering.push(report.total);
+                if (window.pdfRendering.length === 1) {
+                    window.oldPdfIsCurrent = isCurrent;
+                    return new Promise(resolve => {
+                        window.finishOldPdf = async () => {
+                            resolve(await renderer.create(report));
+                            await new Promise(done => setTimeout(done, 0));
+                        };
+                    });
+                }
+                return renderer.create(report, isCurrent);
+            }};
+        }""")
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "fictional.png", "mimeType": "image/png", "buffer": image}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        confirm = page.get_by_label("I checked this item against the photo")
+        check = page.get_by_role("button", name="Check confirmed items")
+        pdf = page.get_by_role("button", name="Download PDF report")
+        confirm.check()
+        check.click()
+        pdf.click()
+        expect(page.get_by_role("button", name="Preparing PDF")).to_be_disabled()
+        page.get_by_label("Amount", exact=True).fill("21.00")
+        confirm.check()
+        check.click()
+        expect(page.get_by_text("Entered item total: ₹21.00")).to_be_visible()
+        expect(pdf).to_be_enabled(timeout=2000)
+        downloads = []
+        page.on("download", lambda item: downloads.append(item.suggested_filename))
+        with page.expect_download() as current:
+            pdf.click()
+        assert current.value.path().read_bytes().startswith(b"%PDF-1.4")
+        assert page.evaluate("window.pdfRendering") == ["20.00", "21.00"]
+        assert page.evaluate("window.oldPdfIsCurrent()") is False
+        page.evaluate("window.finishOldPdf()")
+        assert downloads == ["medifair-arithmetic-report.pdf"]
+        browser.close()
