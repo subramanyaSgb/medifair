@@ -1,6 +1,7 @@
 """FR-74: show known deployment state without claiming live OCR uptime."""
 import os
 
+import pytest
 from playwright.sync_api import expect, sync_playwright
 from test_browser import base_url as base_url
 
@@ -40,4 +41,26 @@ def test_sources_can_recheck_and_distinguish_disabled_from_unreachable(base_url)
         button.click()
         expect(status).to_have_text("Could not check current upload status.")
         assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1440])
+def test_sources_link_to_official_price_help_without_sending_bill_data(base_url, width):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": width, "height": 850})
+        external = []
+        page.on("request", lambda request: external.append(request.url)
+                     if request.url.startswith("https://nppa.gov.in/") else None)
+        page.goto(base_url + "/?screen=sources")
+        info = page.get_by_role("region", name="Official medicine price help")
+        expect(info).to_be_visible()
+        expect(info).to_contain_text("A difference in the bill’s arithmetic is not proof of overcharging.")
+        expect(info).to_contain_text("MediFair does not verify medicine prices or file complaints.")
+        link = info.get_by_role("link", name="Open NPPA’s Pharma Sahi Daam")
+        expect(link).to_have_attribute("href", "https://nppa.gov.in/en/pharma_sahi_daam")
+        expect(link).to_have_attribute("target", "_blank")
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        assert not external
+        assert page.evaluate("document.body.scrollWidth") == width
         browser.close()
