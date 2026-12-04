@@ -724,8 +724,10 @@ class BillCapture extends React.Component {
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
       const unitPrice = match && normalizedOcrMoney(match[3]);
       const amount = match && normalizedOcrMoney(match[4]);
-      if (unitPrice && amount) items.push({id:this.nextItem++,raw,sourcePage,description:match[1],quantity:match[2],unit_price:unitPrice,amount,confirmed:false,photoCrop:''});
-      else if (match || /\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,sourcePage,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
+      // The parser cannot tell a number in the name from an extra column.
+      const ambiguousColumns = !!match && /(?:^|\s)[+−-]?[.,]?[0-9][0-9.,]*$/.test(match[1]);
+      if (unitPrice && amount && !ambiguousColumns) items.push({id:this.nextItem++,raw,sourcePage,description:match[1],quantity:match[2],unit_price:unitPrice,amount,confirmed:false,photoCrop:''});
+      else if (match || /\d+\.\d{2}\s*$/.test(raw)) items.push({id:this.nextItem++,raw,sourcePage,ambiguousColumns,description:raw,quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''});
       else otherLines.push({raw,sourcePage});
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
@@ -1104,8 +1106,10 @@ class BillCapture extends React.Component {
                 inputMode:key==='description'?undefined:'decimal','aria-invalid':invalidField||undefined,
                 'aria-describedby':invalidField?errorId(key):undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)}));
             };
+            const checkColumns = item.ambiguousColumns && invalid.length>0;
             return h('fieldset',{key:item.id,className:'bill-item','aria-describedby':invalid.length||repeated||expected!==null?warningId:undefined},h('legend',null,`Item ${index+1}`),
             (invalid.length>0 || repeated || expected!==null) && h('ul',{id:warningId,className:'review-reminder'},
+              checkColumns && h('li',null,'This line has an extra number before the last three values. Check the photo and enter the item fields yourself.'),
               ...invalid.map(([key,label])=>h('li',{key,id:errorId(key)},`${label}: ${ITEM_FORMAT_NOTICES[key]}`)),
               repeated && h('li',null,'Possible repeated row. Compare against the bill or page summary. Keep it if it is a separate charge.'),
               expected!==null && h('li',null,`Quantity × unit price rounds to ₹${expected}. Check this amount and any printed discount; this is not an overcharge finding.`)),
