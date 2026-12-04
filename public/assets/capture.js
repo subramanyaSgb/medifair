@@ -41,6 +41,23 @@ function normalizedOcrMoney(raw) {
   return grouping.test(raw) ? raw.replace(/,/g,'') : null;
 }
 
+// null is not a total line; an empty string is a total candidate with an unreadable value.
+function totalCandidate(raw) {
+  const numeric = raw.match(TOTAL_ROW);
+  if (numeric) {
+    const value = normalizedOcrMoney(numeric[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim());
+    return value && enteredMoney(value) ? value : '';
+  }
+  const label = raw.match(/^(?:grand\s+total|net\s+payable|total)\b(.*)$/i);
+  if (!label) return null;
+  const tail = label[1].trim();
+  // Do not confuse a spelled-out amount or named subtotal with a second amount due.
+  if (/^:?\s*\(?\s*in\s+words\b/i.test(tail)) return null;
+  if (!tail || /^[:₹+−–—(0-9-]/.test(tail) || /^rs(?:[.\s]|$)/i.test(tail) ||
+      /^(?:[\[(]\s*)?(?:unreadable|illegible|unclear)(?:\s*[\])])?$/i.test(tail)) return '';
+  return null;
+}
+
 // Look only for a printed bill-level amount, not item taxes, a rate or an inferred sum.
 function suggestedBillAdjustments(text, start = 0, end = Infinity) {
   const values = {tax:[],discount:[],rounding:[]};
@@ -713,11 +730,8 @@ class BillCapture extends React.Component {
         otherLines.push({raw,sourcePage});
         continue;
       }
-      const totalMatch = raw.match(TOTAL_ROW);
-      if (totalMatch) {
-        const printed = totalMatch[1].replace(/^(?:₹|Rs\.?)\s*/i,'').trim();
-        totalCandidates.push({raw,sourcePage,value:normalizedOcrMoney(printed) || ''});
-      }
+      const value = totalCandidate(raw);
+      if (value !== null) totalCandidates.push({raw,sourcePage,value});
       if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw) ||
           /^rounding\s*:?\s*(?:(?:₹|Rs\.?)\s*)?[+−-]?\s*[\d,]+(?:\.\d{1,2})?$/i.test(raw)) { otherLines.push({raw,sourcePage}); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
@@ -1045,7 +1059,7 @@ class BillCapture extends React.Component {
     const counts = new Map();
     for (const {key} of review) if (key !== null) counts.set(key,(counts.get(key)||0)+1);
     const textLines = s.text.split(/\r?\n/).map(line=>line.trim());
-    const totalCount = textLines.filter(line=>TOTAL_ROW.test(line)).length;
+    const totalsToCheck = textLines.map(totalCandidate).filter(value=>value!==null);
     const dates = textLines.map(line=>line.match(DATE_ROW)).filter(Boolean);
     const questionableDate = dates.some(match=>!normalizedPrintedDate(match[1].trim()));
     return h('section',{className:'bill-items'},h('p',{className:'eyebrow'},'STEP 3 / CONFIRM ITEMS'),h('h2',{ref:this.reviewHeading,tabIndex:-1},'Check every item against your photo'),
@@ -1077,7 +1091,9 @@ class BillCapture extends React.Component {
               'I checked the printed date against the bill'),
             h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
-            totalCount > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
+            totalsToCheck.length > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
+            totalsToCheck.length === 1 && totalsToCheck[0] === '' && h('p',{className:'review-reminder'},
+              'The printed total could not be read reliably. Check the bill and enter the total yourself if it is clear.'),
             textLines.some(line=>UNCLEAR_DUE_ROW.test(line)) && h('p',{className:'review-reminder'},
               'A line may be the amount due, but its label is unclear. Check the bill and enter the printed total yourself; nothing was filled in.'),
             s.summaryHints?.map(({summary,detail})=>h('p',{key:summary,className:'review-reminder'},

@@ -11,7 +11,7 @@ OCR_TEXT = (
     "INVOICE DATE: 31/04/2026\n"
     "SYNTHETIC A 2 10.00 19.00\nSYNTHETIC A 2 10.00 19.00\n"
     "SYNTHETIC B 3.50\nROUNDING TEST 1.005 1.00 1.01\n"
-    "EXTRA COLUMN SAMPLE 3 10.00 12.00 30.00\nTOTAL 19.00\nGRAND TOTAL 38.00"
+    "EXTRA COLUMN SAMPLE 3 10.00 12.00 30.00\nTOTAL 19.00\nGRAND TOTAL: UNREADABLE"
 )
 
 
@@ -200,6 +200,10 @@ def test_misread_amount_due_stays_in_other_lines_without_hiding_real_items(base_
         page.get_by_role("button", name="Prepare bill items").click()
         expect(page.get_by_text("2 items to review")).to_be_visible()
         expect(page.get_by_text("3 other OCR lines to inspect")).to_be_visible()
+        expect(page.get_by_label("Printed bill total", exact=True)).to_have_value("")
+        page.get_by_label("Extracted bill text").fill("SYNTHETIC A 1 15.00 15.00\nGRAND TOTAL: UNREADABLE")
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_text("The printed total could not be read reliably.", exact=False)).to_be_visible()
         expect(page.get_by_label("Printed bill total", exact=True)).to_have_value("")
         assert page.evaluate("document.body.scrollWidth") == 320
         browser.close()
