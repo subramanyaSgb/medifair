@@ -103,7 +103,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Verify current complaint routes and supporting links.
 - [ ] Generate downloadable PDF reports with source citations and print QA.
 - [ ] Share files through Web Share with download/copy fallbacks.
-- [ ] Verify clearing removes images, drafts, results, object URLs and pending work.
+- [x] Clear uploaded images, OCR text, edits, results and object URLs; cancel in-flight browser work with a confirmation dialog. Already-delivered provider uploads or downloads cannot be recalled.
 
 ## Kendra finder and platform · FR-70–75
 
