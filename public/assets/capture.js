@@ -110,6 +110,11 @@ class BillCapture extends React.Component {
     this.state = {ready:false, consent:false, busy:false, text:'', error:'', retryable:false, readPhase:'', items:null, otherLines:[], otherLinesReviewed:false, tooManyRows:false, printedTotal:'', totalSource:'', totalConfirmed:false, billDate:'', dateConfirmed:false, adjustments:{}, adjustmentsConfirmed:false, report:null, checking:false, cropMode:false,cropRect:null,preparedImage:'',previewUrl:'',reviewImage:'',photoReady:false,provider:'',selectingItem:null,photoRect:null};
     this.canvas = React.createRef();
     this.reviewPhoto = React.createRef();
+    this.filePicker = React.createRef();
+    this.clearButton = React.createRef();
+    this.clearDialog = React.createRef();
+    this.keepButton = React.createRef();
+    this.reviewRequest = null;
     this.photoUrls = new Set();
     this.cropBlobs = new Map();
     this.retryRequest = null;
@@ -121,9 +126,9 @@ class BillCapture extends React.Component {
     this.nextItem = 1;
     this.pages = [];
     this.completedReads = [];
-    this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,lineRetry:null};
+    this.state = {...this.state,pageIndex:0,pagePreviews:[],reviewUrls:[],reviewIndex:0,lineRetry:null,hospitalReset:0};
   }
-  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.abortLineRetry(); this.clearPageCanvases(); this.clearPhotoUrls(); }
+  componentWillUnmount() { this.reviewVersion++; this.version++; this.requestToken++; this.request?.abort(); this.pdfRender?.abort(); this.abortLineRetry(); this.abortReview(); this.clearPageCanvases(); this.clearPhotoUrls(); }
   photoUrl(dataUrl, isCrop = false) {
     const encoded = dataUrl.split(',')[1];
     const bytes = Uint8Array.from(atob(encoded),character=>character.charCodeAt(0));
@@ -135,6 +140,22 @@ class BillCapture extends React.Component {
   }
   releasePhotoUrl(url) { if (url) { URL.revokeObjectURL(url); this.photoUrls.delete(url); this.cropBlobs.delete(url); } }
   clearPhotoUrls() { for (const url of this.photoUrls) URL.revokeObjectURL(url); this.photoUrls.clear(); this.cropBlobs.clear(); }
+  abortReview() {
+    const pending = this.reviewRequest;
+    this.reviewRequest = null;
+    pending?.abort();
+  }
+  openClearDialog() {
+    this.clearDialog.current.showModal();
+    this.keepButton.current.focus();
+  }
+  clearBill() {
+    this.clearDialog.current.close();
+    this.retryUsed = false;
+    this.photoStart = null;
+    this.choose({target:{files:[],value:''}});
+    this.setState(s=>({hospitalReset:s.hospitalReset+1}),()=>this.filePicker.current?.focus());
+  }
   abortLineRetry() {
     const pending = this.retryRequest;
     this.retryRequest = null;
@@ -171,6 +192,7 @@ class BillCapture extends React.Component {
     event.target.value = '';
     const version = ++this.version;
     this.abortLineRetry();
+    this.abortReview();
     if (file) this.retryUsed = false;
     this.reviewVersion++;
     this.requestToken++;
@@ -266,6 +288,7 @@ class BillCapture extends React.Component {
   }
   invalidateImage() {
     this.abortLineRetry();
+    this.abortReview();
     this.reviewVersion++;
     this.requestToken++;
     this.request?.abort(); this.request = null;
@@ -605,19 +628,26 @@ class BillCapture extends React.Component {
     const items = this.state.items, adjustments = this.enteredAdjustments();
     if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.readyDate() || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || !this.validAdjustments() || (Object.keys(adjustments).length && !this.state.adjustmentsConfirmed) || this.state.checking) return;
     const revision = ++this.reviewVersion;
+    this.abortReview();
+    const request = new AbortController();
+    this.reviewRequest = request;
     this.setState({checking:true,error:'',report:null});
     try {
-      const response = await fetch('/api/v1/bill-reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
+      const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,confirmed})=>({description,quantity,unit_price,amount,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
       const report = await response.json();
       if (!response.ok) throw new Error(report.error?.message || 'Check the entries and try again.');
       if (revision === this.reviewVersion) this.setState({report});
     } catch(error) { if (revision === this.reviewVersion) this.setState({error:error.message}); }
-    finally { if (revision === this.reviewVersion) this.setState({checking:false}); }
+    finally {
+      if (this.reviewRequest === request) this.reviewRequest = null;
+      if (revision === this.reviewVersion) this.setState({checking:false});
+    }
   }
   downloadArithmeticReport() {
     const report = this.state.report;
     if (!report) return;
     const url = URL.createObjectURL(new Blob([formatArithmeticReport(report)], {type:'text/html;charset=utf-8'}));
+    this.photoUrls.add(url);
     const link = document.createElement('a');
     link.href = url;
     link.download = 'medifair-arithmetic-report.html';
@@ -625,7 +655,7 @@ class BillCapture extends React.Component {
     try { link.click(); }
     finally {
       link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => {if (this.photoUrls.has(url)) this.releasePhotoUrl(url);}, 1000);
     }
   }
   renderItems() {
@@ -715,12 +745,21 @@ class BillCapture extends React.Component {
     const multi = s.pagePreviews.length > 1;
     const previewReady = multi ? s.pagePreviews.every(Boolean) : !!s.preparedImage;
     return h('section',{className:'bill-capture'},
-      h('header',null,h('button',{onClick:this.props.onBack},'Back'),h('div',{className:'capture-brand'},h('strong',null,'MediFair'),h(ReleaseVersion))),
+      h('header',null,h('button',{onClick:this.props.onBack},'Back'),
+        h('div',{className:'capture-brand'},h('strong',null,'MediFair'),h(ReleaseVersion)),
+        (s.ready||s.busy||s.text) && h('button',{type:'button',ref:this.clearButton,onClick:()=>this.openClearDialog()},'Clear bill')),
+      h('dialog',{ref:this.clearDialog,'aria-labelledby':'clear-upload-title','aria-describedby':'clear-upload-note',
+        onClose:()=>this.clearButton.current?.focus()},
+        h('h2',{id:'clear-upload-title'},'Clear uploaded bill?'),
+        h('p',{id:'clear-upload-note'},'This removes the bill images, text, edits and results from this screen. It cannot undo an upload that already reached the reader or delete files you downloaded.'),
+        h('div',{className:'capture-tools'},
+          h('button',{type:'button',ref:this.keepButton,onClick:()=>this.clearDialog.current.close()},'Keep bill'),
+          h('button',{type:'button',onClick:()=>this.clearBill()},'Clear this bill'))),
       h('div',{className:'capture-layout'},
         h('div',null,h('p',{className:'eyebrow'},'STEP 2 / BILL PHOTO'),h('h1',null,'Hide your personal details'),
           h('p',null,'Choose a clear itemised bill photo or a PDF of up to five pages (8 MB per file). Handwritten prescriptions are not supported. Drag over names, phone numbers, IDs and other personal details to permanently black them out in the upload.'),
           h('div',{className:'capture-inputs'},
-            h('label',null,'Choose bill photo or PDF',h('input',{type:'file',accept:'image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf,.pdf',disabled:s.busy,onChange:e=>this.choose(e)})),
+            h('label',null,'Choose bill photo or PDF',h('input',{type:'file',ref:this.filePicker,accept:'image/jpeg,image/png,image/heic,image/heif,.heic,.heif,application/pdf,.pdf',disabled:s.busy,onChange:e=>this.choose(e)})),
             h('label',null,'Take bill photo',h('input',{type:'file',accept:'image/jpeg,image/png,image/heic,image/heif,.heic,.heif',capture:'environment',disabled:s.busy,onChange:e=>this.choose(e,false)}))),
           multi && h('div',{className:'capture-tools','aria-label':'Edit PDF pages'},
             s.pagePreviews.map((_,index)=>h('button',{type:'button',key:index,'aria-pressed':s.pageIndex===index,
@@ -746,6 +785,6 @@ class BillCapture extends React.Component {
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
           s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.abortLineRetry();this.clearItemPhotos();this.setState({lineRetry:null,text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Remove repeated summaries or duplicate lines before preparing the item list.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
-      this.renderItems(), h(HospitalRoomCheck));
+      this.renderItems(), h(HospitalRoomCheck,{key:s.hospitalReset}));
   }
 }

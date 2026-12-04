@@ -74,3 +74,6 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .hospital-room-inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:12px}
 .hospital-room-inputs label{display:grid;gap:.3rem}
 .hospital-room-inputs :is(input,select){width:100%;min-width:0;font:inherit}
+
+.bill-capture dialog{box-sizing:border-box;width:min(28rem,calc(100% - 2rem));border:1px solid #9bad9f;border-radius:1rem;padding:1.25rem;color:#15201c}
+.bill-capture dialog::backdrop{background:rgba(21,32,28,.5)}
