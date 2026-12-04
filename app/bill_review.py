@@ -61,7 +61,8 @@ class BillReview(BaseModel):
 
 
 def money(value):
-    return format(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP), ".2f")
+    rounded = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return "0.00" if rounded.is_zero() else format(rounded, ".2f")
 
 
 @router.post("/api/v1/bill-reviews")
