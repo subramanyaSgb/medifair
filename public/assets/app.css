@@ -81,3 +81,9 @@ html, body { margin: 0; height: 100%; background: #e7eae6; }
 .bill-item .billing-unit-select{width:100%;min-height:42px;padding:7px 10px;border:1px solid #9aa7a1;border-radius:8px;background:#fff;color:#15201c;font:inherit}
 
 .arithmetic-badge{display:inline-flex;align-items:baseline;gap:.35em;margin:.2em .45em;max-width:100%;padding:.15em .55em;border:1px solid currentColor;border-radius:.6em;color:#34403b;background:#f4f5f1;font-size:.92em;font-weight:600}.arithmetic-badge-match{color:#16493a;background:#ebf6ef}.arithmetic-badge-review{color:#653603;background:#fff3db}
+
+.upload-status { border: 1px solid #DCE0DA; border-radius: 14px; padding: 12px 14px; background: #fff; }
+.upload-status p { font-size: 14px; margin: 0 0 8px; }
+.upload-status button { max-width: 100%; min-height: 44px; border: 1px solid #0E5E50; border-radius: 8px; background: #fff; color: #0E5E50; padding: 4px 10px; font: inherit; cursor: pointer; }
+.upload-status button[aria-disabled="true"] { cursor: wait; }
+.upload-status button:focus-visible { outline: 2px solid #0E5E50; outline-offset: 3px; }
