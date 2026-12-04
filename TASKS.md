@@ -62,9 +62,11 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 
 ## Matching and price rules · FR-20–36
 
-- [ ] Preserve brand suffixes and parse strength, salt form, route, release type and pack size.
-- [ ] Exact matching first, guarded candidate selection and explicit abstention on ambiguity.
-- [ ] Resolve pack quantity versus loose-unit quantity without guessing.
+- [x] Parse explicitly labeled medicine identity fields offline, preserving printed brand suffixes.
+- [ ] Map plain OCR and verified reference fields into the labeled representation.
+- [x] Implement local exact-only candidate selection and abstain on ambiguity; keep live price matching disabled.
+- [x] Resolve explicitly labeled packs versus individual units in the offline matcher.
+- [ ] Collect and confirm the billing-unit basis in the upload review flow.
 - [ ] Use decimal arithmetic and a calibrated rounding tolerance.
 - [ ] Printed MRP and pro-rata cut-strip checks with verified legal basis.
 - [ ] Scheduled-formulation ceilings using the bill-date reference and applicable GST.
