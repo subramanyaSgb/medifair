@@ -657,15 +657,27 @@ class BillCapture extends React.Component {
     if (!items?.length || this.state.tooManyRows || !items.every(item => item.confirmed && this.valid(item)) || (this.state.otherLines.length && !this.state.otherLinesReviewed) || !this.readyDate() || !this.validTotal() || (this.state.printedTotal && !this.state.totalConfirmed) || !this.validAdjustments() || (Object.keys(adjustments).length && !this.state.adjustmentsConfirmed) || this.state.checking) return;
     const revision = ++this.reviewVersion;
     this.abortReview();
+    if (navigator.onLine === false) {
+      this.setState({checking:false,reviewError:{revision,message:'You’re offline. Reconnect and check confirmed items again.'}});
+      return;
+    }
     const request = new AbortController();
     this.reviewRequest = request;
-    this.setState({checking:true,error:'',pdfError:'',shareNotice:'',report:null});
+    this.setState({checking:true,error:'',reviewError:null,pdfError:'',shareNotice:'',report:null});
     try {
       const response = await fetch('/api/v1/bill-reviews',{method:'POST',signal:request.signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({lines:items.map(({description,quantity,unit_price,amount,billing_unit,confirmed})=>({description,quantity,unit_price,amount,billing_unit:billing_unit||null,confirmed})),printed_total:this.state.printedTotal||null,total_confirmed:!!this.state.printedTotal&&this.state.totalConfirmed,bill_date:this.state.billDate||null,date_confirmed:this.state.dateConfirmed,adjustments,adjustments_confirmed:this.state.adjustmentsConfirmed})});
-      const report = await response.json();
-      if (!response.ok) throw new Error(report.error?.message || 'Check the entries and try again.');
-      if (revision === this.reviewVersion) this.setState({report});
-    } catch(error) { if (revision === this.reviewVersion) this.setState({error:error.message}); }
+      const report = await response.json().catch(() => null);
+      if (revision !== this.reviewVersion) return;
+      if (response.ok && Array.isArray(report?.lines)) this.setState({report});
+      else {
+        const hint = response.status === 422 && typeof report?.error?.message === 'string'
+          ? report.error.message : 'Bill arithmetic is unavailable right now. Check confirmed items again in a moment.';
+        this.setState({reviewError:{revision,message:hint}});
+      }
+    } catch {
+      if (revision === this.reviewVersion) this.setState({reviewError:{revision,
+        message:'The connection dropped. Your confirmed entries are still here. Check confirmed items again.'}});
+    }
     finally {
       if (this.reviewRequest === request) this.reviewRequest = null;
       if (revision === this.reviewVersion) this.setState({checking:false});
@@ -822,6 +834,10 @@ class BillCapture extends React.Component {
           s.otherLines.length>0 && !s.otherLinesReviewed && h('p',{className:'review-reminder'},'Open the other OCR lines and mark them reviewed before checking.'),
           h('div',{className:'review-actions'},h('button',{disabled:s.items.length>=100,onClick:()=>{this.reviewVersion++;this.setState({items:[...s.items,{id:this.nextItem++,raw:'',description:'',quantity:'',unit_price:'',amount:'',confirmed:false,photoCrop:''}],report:null,checking:false});}},'Add missing item'),
             h('button',{disabled:s.checking||s.tooManyRows||!s.items.length||!s.items.every(item=>item.confirmed&&this.valid(item))||(s.otherLines.length&&!s.otherLinesReviewed)||!this.readyDate()||!this.validTotal()||(s.printedTotal&&!s.totalConfirmed)||!this.validAdjustments(s)||(Object.keys(this.enteredAdjustments(s)).length&&!s.adjustmentsConfirmed),onClick:()=>this.checkItems()},s.checking?'Checking...':'Check confirmed items')))),
+      h('p',{id:'bill-review-status',role:'status',className:'bill-review-status'},
+        s.checking ? 'Checking confirmed bill amounts…' :
+          s.reviewError?.revision === this.reviewVersion ? s.reviewError.message :
+          s.report ? 'Bill arithmetic is ready below.' : ''),
       s.report && h('section',{className:'review-results'},h('h2',null,'Bill arithmetic'),h('p',null,`Source: ${s.report.source} \u00b7 Checked ${s.report.checked_on}`),
         s.report.bill_date && h('p',null,`Confirmed bill date: ${s.report.bill_date}`),
         h('p',null,`Entered item total: \u20b9${s.report.total}`),h('ul',null,s.report.lines.map((line,index)=>h('li',{key:index},h('strong',null,line.description),
