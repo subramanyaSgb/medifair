@@ -14,6 +14,20 @@ const TOTAL_ROW = /^(?:grand\s+total|net\s+payable|total)\b\s*:?\s*((?:[+−–�
 const DATE_ROW = /^(?:(?:invoice|bill)\s+)?date(?:\s*[:=]\s*|\s+)(.*)$/i;
 const ITEM_FIELDS = [['description','Description'],['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']];
 
+const MONEY_FORMAT_NOTICE = 'Enter 0 to 100000000, with up to 2 decimal places. Do not use commas or currency symbols.';
+const SIGNED_MONEY_FORMAT_NOTICE = 'Enter -100000000 to 100000000, with up to 2 decimal places. Do not use commas or currency symbols.';
+const ITEM_FORMAT_NOTICES = {
+  description:'enter a description of up to 300 characters.',
+  quantity:'enter a number above 0 and up to 100000, with up to 3 decimal places.',
+  unit_price:MONEY_FORMAT_NOTICE,
+  amount:MONEY_FORMAT_NOTICE,
+};
+
+function adjustmentAmountValid(key, value) {
+  return key === 'rounding' ? /^[+-]?\d+(?:\.\d{1,2})?$/.test(value) &&
+    Math.abs(Number(value)) <= 100000000 : enteredMoney(value);
+}
+
 function enteredMoney(value) {
   return /^\d+(?:\.\d{1,2})?$/.test(value) && Number(value) <= 100000000;
 }
@@ -789,8 +803,7 @@ class BillCapture extends React.Component {
   validAdjustments(s = this.state) {
     const entries = Object.entries(this.enteredAdjustments(s));
     return !entries.length || (!!s.printedTotal && this.validTotal() && entries.every(([key,value]) =>
-      (key === 'rounding' ? /^[+-]?\d+(?:\.\d{1,2})?$/ : /^\d+(?:\.\d{1,2})?$/).test(value) &&
-      Math.abs(Number(value)) <= 100000000));
+      adjustmentAmountValid(key,value)));
   }
   adjustPrintedValue(key, value) {
     this.reviewVersion++;
@@ -808,14 +821,20 @@ class BillCapture extends React.Component {
         h('p',null,`These OCR suggestions are from the same page as the bill’s printed total: page ${adjustmentSourcePage}.`),
         h('button',{type:'button',onClick:()=>this.seeSourcePage(adjustmentSourcePage)},
           `View adjustment source page ${adjustmentSourcePage}`)),
-      ...labels.map(([key,label])=>h('div',{key},
-        h('label',{style:{display:'block',margin:'8px 0'}},label,
-          h('input',{value:s.adjustments[key]||'',inputMode:key==='rounding'?'text':'decimal',
-            style:{display:'block',width:'100%',boxSizing:'border-box'},onChange:e=>this.adjustPrintedValue(key,e.target.value)})),
-        !s.adjustments[key] && suggestions[key] && h('div',{className:'review-reminder'},
-          h('p',null,`OCR suggests ₹${suggestions[key]} for this bill-level ${key}. Compare it with the photo; no amount has been entered.`),
-          h('button',{type:'button',onClick:()=>this.adjustPrintedValue(key,suggestions[key])},`Use OCR ${key} amount`)))),
-      !this.validAdjustments(s) && h('p',{role:'status'},'Enter amounts with up to two decimal places. Only rounding can be negative.'),
+      ...labels.map(([key,label])=>{
+        const value = s.adjustments[key] || '';
+        const invalid = !!value && !adjustmentAmountValid(key,value);
+        const id = 'printed-adjustment-error-' + key;
+        return h('div',{key},
+          h('label',{style:{display:'block',margin:'8px 0'}},label,
+            h('input',{value,inputMode:key==='rounding'?'text':'decimal','aria-invalid':invalid||undefined,
+              'aria-describedby':invalid?id:undefined,
+              style:{display:'block',width:'100%',boxSizing:'border-box'},onChange:e=>this.adjustPrintedValue(key,e.target.value)})),
+          invalid && h('p',{id,className:'review-reminder'},key==='rounding'?SIGNED_MONEY_FORMAT_NOTICE:MONEY_FORMAT_NOTICE),
+          !value && suggestions[key] && h('div',{className:'review-reminder'},
+            h('p',null,`OCR suggests ₹${suggestions[key]} for this bill-level ${key}. Compare it with the photo; no amount has been entered.`),
+            h('button',{type:'button',onClick:()=>this.adjustPrintedValue(key,suggestions[key])},`Use OCR ${key} amount`)));
+      }),
       Object.keys(this.enteredAdjustments(s)).length>0 && h('label',{className:'item-confirm'},
         h('input',{type:'checkbox',checked:s.adjustmentsConfirmed,disabled:!this.validAdjustments(s),
           onChange:e=>{this.reviewVersion++;this.setState({adjustmentsConfirmed:e.target.checked,report:null,checking:false});}}),
@@ -972,7 +991,9 @@ class BillCapture extends React.Component {
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
             s.totalSourcePage && h('button',{type:'button',onClick:()=>this.seeSourcePage(s.totalSourcePage)},
               `View printed total on page ${s.totalSourcePage}`),
-            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal','aria-invalid':!this.validTotal()||undefined,onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalSource:'',totalSourcePage:null,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
+            h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal','aria-invalid':!this.validTotal()||undefined,
+              'aria-describedby':this.validTotal()?undefined:'printed-total-error',onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalSource:'',totalSourcePage:null,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
+            !this.validTotal() && h('p',{id:'printed-total-error',className:'review-reminder'},MONEY_FORMAT_NOTICE),
             s.printedTotal && h('label',{className:'item-confirm'},h('input',{type:'checkbox',checked:s.totalConfirmed,disabled:!this.validTotal(),onChange:e=>{this.reviewVersion++;this.setState({totalConfirmed:e.target.checked,report:null,checking:false});}}),'I checked the printed total against the photo'), this.renderAdjustments(h,s)),
           s.items.length===0 && h('section',{className:'review-limit','aria-labelledby':'no-itemised-charges'},
             h('h3',{id:'no-itemised-charges'},'No itemised charges were recognised'),
@@ -983,9 +1004,16 @@ class BillCapture extends React.Component {
             const {key,invalid,expected} = review[index];
             const repeated = counts.get(key) > 1;
             const warningId = 'review-warnings-' + item.id;
+            const errorId = key=>`review-error-${item.id}-${key}`;
+            const field = (key,label)=>{
+              const invalidField = !itemFieldValid(key,item[key]);
+              return h('label',{key},label,h('input',{value:item[key],maxLength:key==='description'?300:undefined,
+                inputMode:key==='description'?undefined:'decimal','aria-invalid':invalidField||undefined,
+                'aria-describedby':invalidField?errorId(key):undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)}));
+            };
             return h('fieldset',{key:item.id,className:'bill-item','aria-describedby':invalid.length||repeated||expected!==null?warningId:undefined},h('legend',null,`Item ${index+1}`),
             (invalid.length>0 || repeated || expected!==null) && h('ul',{id:warningId,className:'review-reminder'},
-              invalid.length>0 && h('li',null,'Missing or invalid: ' + invalid.map(([,label])=>label.toLowerCase()).join(', ') + '. Check the bill before confirming.'),
+              ...invalid.map(([key,label])=>h('li',{key,id:errorId(key)},`${label}: ${ITEM_FORMAT_NOTICES[key]}`)),
               repeated && h('li',null,'Possible repeated row. Compare against the bill or page summary. Keep it if it is a separate charge.'),
               expected!==null && h('li',null,`Quantity × unit price rounds to ₹${expected}. Check this amount and any printed discount; this is not an overcharge finding.`)),
             item.sourcePage && h('p',{className:'raw-line'},`Read from page ${item.sourcePage}`),
@@ -997,8 +1025,8 @@ class BillCapture extends React.Component {
               this.cropBlobs.get(item.photoCrop).size>1000000,onClick:()=>this.openLineRetry(item)},'Re-read this photo area'),
             this.renderLineRetry(h,item),
             item.raw && h('p',{className:'raw-line'},`OCR line: ${item.raw}`),
-            h('label',null,'Description',h('input',{value:item.description,maxLength:300,'aria-invalid':!itemFieldValid('description',item.description)||undefined,onChange:e=>this.updateItem(item.id,'description',e.target.value)})),
-            h('div',{className:'item-numbers'},[['quantity','Quantity'],['unit_price','Unit price'],['amount','Amount']].map(([key,label])=>h('label',{key},label,h('input',{value:item[key],inputMode:'decimal','aria-invalid':!itemFieldValid(key,item[key])||undefined,onChange:e=>this.updateItem(item.id,key,e.target.value)})))),
+            field(...ITEM_FIELDS[0]),
+            h('div',{className:'item-numbers'},ITEM_FIELDS.slice(1).map(([key,label])=>field(key,label))),
             h('label',null,'Billing unit as printed (optional)',h('select',{className:'billing-unit-select',
               value:item.billing_unit||'',onChange:e=>this.updateItem(item.id,'billing_unit',e.target.value)},
               h('option',{value:''},'Not specified or unclear'),
