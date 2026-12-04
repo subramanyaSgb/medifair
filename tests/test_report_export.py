@@ -94,3 +94,42 @@ def test_confirmed_report_downloads_pdf_and_preserves_printable_html(base_url, t
         assert target.read_bytes().startswith(b"%PDF-1.4")
         expect(page.get_by_role("button", name="Download printable report")).to_be_visible()
         browser.close()
+
+
+def test_web_share_passes_only_the_current_confirmed_html_file(base_url):
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page()
+        page.add_init_script("""(() => {
+          Object.defineProperty(navigator,'canShare',{value:data=>data.files[0].type==='text/html'});
+          Object.defineProperty(navigator,'share',{value:async data=>{
+            window.sharedReport={name:data.files[0].name,text:await data.files[0].text()};
+          }});
+        })()""")
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(
+            json={"text": "FICTIONAL A 2 10.00 20.00\nPRIVATE OCR HEADER"}
+        ))
+        page.goto(base_url + "/?screen=capture")
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        )
+        page.get_by_label("Choose bill photo").set_input_files(
+            {"name": "fictional.png", "mimeType": "image/png", "buffer": png}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        expect(page.get_by_role("button", name="Share report file")).to_have_count(0)
+        page.get_by_label("I checked this item against the photo").check()
+        page.get_by_text("1 other OCR line to inspect").click()
+        page.get_by_label("I checked the other OCR lines for missed items").check()
+        page.get_by_role("button", name="Check confirmed items").click()
+        page.get_by_role("button", name="Share report file").click()
+        page.wait_for_function("window.sharedReport !== undefined")
+        shared = page.evaluate("window.sharedReport")
+        assert shared["name"] == "medifair-arithmetic-report.html"
+        assert "FICTIONAL A" in shared["text"]
+        assert "PRIVATE OCR HEADER" not in shared["text"]
+        assert "data:image" not in shared["text"]
+        browser.close()

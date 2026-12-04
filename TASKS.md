@@ -103,7 +103,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Verify current complaint routes and supporting links.
 - [x] Download confirmed arithmetic as a private, on-device A4 PDF with print QA and an accessible HTML alternative.
 - [ ] Include primary source citations for production findings once those rules and references are verified.
-- [ ] Share files through Web Share with download/copy fallbacks.
+- [x] Offer user-initiated file sharing where supported, with private PDF/HTML downloads and a copyable arithmetic summary.
+- [ ] Verify the actual share sheet on physical Android and iOS devices.
 - [x] Clear uploaded images, OCR text, edits, results and object URLs; cancel in-flight browser work with a confirmation dialog. Already-delivered provider uploads or downloads cannot be recalled.
 
 ## Kendra finder and platform · FR-70–75
