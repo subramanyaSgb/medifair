@@ -141,7 +141,8 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 ## Evaluation and release
 
 - [ ] Unit, property, replay, API, reference-data and end-to-end suites for production behavior.
-- [ ] Test rounding boundaries, revisions, unmatched lines, Tier A suppression and legitimate repeats.
+- [x] Test just below, at and above the half-paise boundary for confirmed arithmetic; zeros have no sign.
+- [ ] Test reference rounding calibration, revisions, unmatched lines, Tier A suppression and legitimate repeats.
 - [ ] Synthetic golden set with ground truth and blur, skew and faded-bill variants.
 - [ ] Evaluate any consented private bills outside the public repository.
 - [ ] Publish measured recall, match precision, false flags, abstention, cost and latency.
