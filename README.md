@@ -78,3 +78,6 @@ Open the HTTPS live site in Android Chrome/Edge and choose **Install app** or **
 The offline cache contains only the versioned app shell, icons and fonts. Samples work offline. Uploaded images, extracted text, bill review requests and API responses are never added to that cache. OCR and server arithmetic require a connection. New service workers wait for existing app windows to close before activation so an update does not reload a bill being reviewed. Bump the service-worker cache version and shell asset list with every release.
 
 The primary vision reader uses Groq `qwen/qwen3.8-27b` for transcription only. OCR.space Engine 2 provides the backup. Every output requires user review; neither provider makes price decisions. Review [Groq data controls](https://console.groq.com/docs/your-data) and [OCR.space privacy policy](https://ocr.space/privacypolicy) before using real bills.
+
+For an exact-deployment check using only fictional bill arithmetic, see the
+[release check and rollback runbook](docs/RELEASE_RUNBOOK.md).
