@@ -746,6 +746,6 @@ class BillCapture extends React.Component {
           s.busy && h('button',{type:'button',className:'cancel-reading',onClick:()=>this.request?.abort()},'Cancel reading'),
           h('p',{role:'status'},s.busy?s.readPhase:s.error),
           s.text && h('div',null,h('h2',null,'Check the extracted text'),h('textarea',{'aria-label':'Extracted bill text',value:s.text,onChange:e=>{this.reviewVersion++;this.abortLineRetry();this.clearItemPhotos();this.setState({lineRetry:null,text:e.target.value,items:null,otherLines:[],otherLinesReviewed:false,tooManyRows:false,printedTotal:'',totalSource:'',totalConfirmed:false,billDate:'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null});}}),h('p',null,multi?'Check the reading against every page. Remove repeated summaries or duplicate lines before preparing the item list.':'Correct any reading mistakes, then prepare the item list. Keep each item on its own line.'),h('button',{onClick:()=>this.prepare()},'Prepare bill items')))),
-      this.renderItems());
+      this.renderItems(), h(HospitalRoomCheck));
   }
 }
