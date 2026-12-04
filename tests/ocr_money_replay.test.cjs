@@ -80,3 +80,21 @@ test('a name starting with rounding is not mistaken for a bill adjustment', () =
   assert.deepEqual(state.items.map(row=>row.description), ['ROUNDING TEST']);
   assert.ok(state.otherLines.some(row=>row.raw==='ROUNDING -0.01'));
 });
+
+test('a multi-page adjustment requires one explicit whole-bill total and the same source page', () => {
+  const suggest = (s,pageCount=2) => JSON.parse(vm.runInNewContext(
+    app+'\nJSON.stringify(reviewAdjustmentSuggestions(s,pageCount));', {React:{Component:class{}},s,pageCount}
+  ));
+  const state = {
+    text:'TEST ITEM 2 10.00 20.00\n\nTOTAL TAX 2.00\nTOTAL DISCOUNT 1.00\nGRAND TOTAL 21.00',
+    pageLineStarts:[0,2],totalSourcePage:2,totalSource:'GRAND TOTAL 21.00'
+  };
+  assert.deepEqual(suggest(state), {tax:'2.00',discount:'1.00'});
+  assert.deepEqual(suggest({...state,totalSource:'TOTAL 21.00'}), {});
+  assert.deepEqual(suggest({...state,totalSourcePage:null}), {});
+  assert.deepEqual(suggest({...state,pageLineStarts:null}), {});
+  const repeated = {...state,text:'TOTAL TAX 2.00\n\nTOTAL TAX 2.00\nTOTAL DISCOUNT 1.00\nGRAND TOTAL 21.00'};
+  assert.deepEqual(suggest(repeated), {discount:'1.00'});
+  const otherPage = {...state,text:'TOTAL TAX 2.00\n\nNET PAYABLE 22.00',totalSource:'NET PAYABLE 22.00'};
+  assert.deepEqual(suggest(otherPage), {});
+});

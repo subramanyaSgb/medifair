@@ -359,3 +359,38 @@ def test_printed_date_and_total_source_links_are_independent_and_clear_after_edi
         expect(date_link).to_have_count(0)
         expect(total_link).to_have_count(0)
         browser.close()
+
+
+def test_pdf_bill_adjustment_suggestions_link_to_same_total_page_and_abstain_on_edit(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 390, "height": 880})
+        results = iter(("TEST ITEM 2 10.00 20.00\nTOTAL DISCOUNT 1.00", "TOTAL TAX 2.00\nGRAND TOTAL 22.00"))
+        page.route("**/api/v1/extractions", lambda route: route.fulfill(json={"text": next(results)}))
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "printed-adjustments.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+        )
+        preview = page.get_by_role("button", name="Preview exact image")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        page.get_by_role("button", name="Page 2", exact=True).click()
+        preview.click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        page.get_by_text("Add printed bill adjustments", exact=True).click()
+        tax = page.get_by_label("Printed tax", exact=True)
+        expect(tax).to_have_value("")
+        expect(page.get_by_role("button", name="Use OCR discount amount")).to_have_count(0)
+        source = page.get_by_role("button", name="View adjustment source page 2")
+        source.click()
+        expect(page.get_by_role("button", name="Review page 2")).to_have_attribute("aria-pressed", "true")
+        page.get_by_role("button", name="Use OCR tax amount").click()
+        expect(tax).to_have_value("2.00")
+        expect(page.get_by_label("I checked these adjustments against the photo")).not_to_be_checked()
+        page.get_by_label("Printed bill total", exact=True).fill("23.00")
+        expect(source).to_have_count(0)
+        expect(page.get_by_role("button", name="Use OCR tax amount")).to_have_count(0)
+        expect(tax).to_have_value("2.00")
+        browser.close()
