@@ -71,3 +71,60 @@ def test_one_targeted_read_sends_only_exact_preview_after_new_consent(base_url):
         expect(retry).to_have_count(0)
         expect(page.get_by_role("button", name="Re-read this photo area")).to_be_disabled()
         browser.close()
+
+
+def test_keyboard_item_crop_is_local_and_retry_still_requires_new_consent(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 320, "height": 900})
+        sent = []
+
+        def read(route):
+            sent.append(route.request.post_data_json)
+            route.fulfill(json={"text": "KEYBOARD TEST 1 5.00 5.00"})
+
+        page.route("**/api/v1/extractions", read)
+        page.goto(base_url + "/?screen=capture")
+        data = page.evaluate("""() => {
+            const c = document.createElement('canvas');
+            c.width = c.height = 200;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#eee'; ctx.fillRect(0, 0, 200, 200);
+            ctx.fillStyle = '#111'; ctx.fillRect(20, 20, 120, 60);
+            return c.toDataURL('image/png').split(',')[1];
+        }""")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "synthetic.png", "mimeType": "image/png", "buffer": base64.b64decode(data)}
+        )
+        page.get_by_role("button", name="Preview exact image").click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        page.get_by_role("button", name="Prepare bill items").click()
+        checked = page.get_by_label("I checked this item against the photo")
+        checked.check()
+        choose = page.get_by_role("button", name="Select photo area with keyboard for item 1")
+        expect(choose).to_be_enabled(timeout=5000)
+        choose.press("Enter")
+        area = page.get_by_role("group", name="Keyboard photo area for item 1")
+        expect(area.get_by_label("Left edge (%)")).to_be_focused()
+        add = area.get_by_role("button", name="Attach local photo area")
+        for name, value in (("Left", "10"), ("Top", "10"), ("Right", "5"), ("Bottom", "40")):
+            area.get_by_label(name + " edge (%)").fill(value)
+        expect(add).to_be_disabled()
+        area.get_by_label("Right edge (%)").fill("70")
+        expect(add).to_be_enabled()
+        add.press("Enter")
+        expect(choose).to_be_focused()
+        expect(area).to_have_count(0)
+        crop = page.get_by_alt_text("Photo area for item 1")
+        expect(crop).to_be_visible()
+        crop.evaluate("img => img.decode()")
+        assert crop.evaluate("img => [img.naturalWidth, img.naturalHeight]") == [120, 60]
+        assert len(sent) == 1
+        expect(checked).not_to_be_checked()
+        page.get_by_role("button", name="Re-read this photo area").press("Enter")
+        expect(page.get_by_alt_text("Exact JPEG crop for re-reading")).to_be_visible()
+        expect(page.get_by_role("button", name="Send this crop for re-reading")).to_be_disabled()
+        assert len(sent) == 1
+        assert page.evaluate("document.body.scrollWidth") == 320
+        browser.close()
