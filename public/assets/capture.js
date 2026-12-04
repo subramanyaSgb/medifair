@@ -45,6 +45,32 @@ function lineReview(item) {
 }
 
 /* This portable report is built entirely on the device, without photos or raw OCR. */
+function summaryDetailHints(rows, items, totals) {
+  const pages = new Map();
+  const getPage = number => {
+    if (!pages.has(number)) pages.set(number,{rows:[],items:0,completeItems:0,totals:[]});
+    return pages.get(number);
+  };
+  for (const {raw,sourcePage} of rows) if (sourcePage) getPage(sourcePage).rows.push(raw);
+  for (const item of items) if (item.sourcePage) {
+    const page = getPage(item.sourcePage);
+    page.items++;
+    if (ITEM_FIELDS.every(([field])=>typeof item[field] === 'string' && itemFieldValid(field,item[field])))
+      page.completeItems++;
+  }
+  for (const {value,sourcePage} of totals) if (sourcePage) getPage(sourcePage).totals.push(value);
+  const heading = /^(?:(?:bill|invoice|charge|hospital bill) summary|summary of charges)\s*:?$/i;
+  const kind = page => page.rows.slice(0,4).some(row=>heading.test(row));
+  const total = page => page.totals.length===1 && enteredMoney(page.totals[0]) ? minorUnits(page.totals[0],2) : null;
+  const details = [...pages].filter(([,page])=>page.completeItems > 0 && !kind(page) && total(page)!==null);
+  return [...pages].flatMap(([summary,page])=>{
+    const value = total(page);
+    if (page.items || !kind(page) || value === null) return [];
+    const same = details.filter(([,detail])=>total(detail)===value);
+    return same.length===1 ? [{summary,detail:same[0][0]}] : [];
+  });
+}
+
 function arithmeticStatus(difference) {
   if (typeof difference !== 'string' || !/^-?\d+\.\d{2}$/.test(difference))
     return {kind:'unavailable', icon:'–', label:'Not compared'};
@@ -537,7 +563,7 @@ class BillCapture extends React.Component {
     const items = [], otherLines = [], totalCandidates = [];
     for (const {raw,sourcePage} of lines) {
       const totalMatch = raw.match(TOTAL_ROW);
-      if (totalMatch) totalCandidates.push({raw,value:totalMatch[1].replace(/,/g,'')});
+      if (totalMatch) totalCandidates.push({raw,sourcePage,value:totalMatch[1].replace(/,/g,'')});
       if (/^(?:grand\s+total|sub\s*total|total|net\s+payable|invoice|date|tax|gst|cgst|sgst|igst|discount|other charges|balance|round\s*off)\b/i.test(raw)) { otherLines.push(raw); continue; }
       // Only suggest a column order when three numeric columns are clearly separated.
       const match = raw.match(/^(.+?)\s+(\d+(?:\.\d{1,3})?)\s+([\d,]+(?:\.\d{1,2})?)\s+([\d,]+(?:\.\d{1,2})?)$/);
@@ -547,10 +573,11 @@ class BillCapture extends React.Component {
     }
     const tooManyRows = items.length > 100 || otherLines.length > 200;
     const suggestion = totalCandidates.length===1 ? totalCandidates[0] : null;
+    const summaryHints = summaryDetailHints(lines,items,totalCandidates);
     const dateRows = lines.map(({raw})=>raw.match(DATE_ROW)).filter(Boolean);
     const explicitDate = dateRows.length === 1 && /^(?:bill|invoice)\s+date\b/i.test(dateRows[0][0]) ?
       normalizedPrintedDate(dateRows[0][1].trim()) : null;
-    this.setState({lineRetry:null,items:items.slice(0,100),otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
+    this.setState({lineRetry:null,items:items.slice(0,100),summaryHints,otherLines:otherLines.slice(0,200),otherLinesReviewed:false,tooManyRows,printedTotal:suggestion?.value||'',totalSource:suggestion?.raw||'',totalConfirmed:false,billDate:explicitDate||'',dateConfirmed:false,adjustments:{},adjustmentsConfirmed:false,report:null,checking:false,selectingItem:null,photoRect:null,error:tooManyRows ? 'This bill has too many rows for one review. Split it into smaller photos before checking.' : ''});
   }
   photoPoint(event) {
     const rect = this.reviewPhoto.current.getBoundingClientRect();
@@ -823,6 +850,8 @@ class BillCapture extends React.Component {
             h('h3',null,'Printed total'),
             h('p',null,'Optional. Use the total printed on the bill. The comparison only adds the item amounts you entered; taxes, discounts or other charges can explain a difference.'),
             totalCount > 1 && h('p',{className:'review-reminder'},'The reader found multiple totals. Check the printed amount due; MediFair won’t pick a total for you.'),
+            s.summaryHints?.map(({summary,detail})=>h('p',{key:summary,className:'review-reminder'},
+              `Page ${summary} is labelled as a summary and shows the same total as itemised page ${detail}. Compare the pages before entering the printed amount due. No charges were removed.`)),
             questionableDate && h('p',{className:'review-reminder'},'The bill date may be unreadable or invalid. Check it against the original; no date is inferred.'),
             s.totalSource && h('p',{className:'raw-line'},`OCR line: ${s.totalSource}`),
             h('label',null,'Printed bill total',h('input',{value:s.printedTotal,inputMode:'decimal','aria-invalid':!this.validTotal()||undefined,onChange:e=>{this.reviewVersion++;this.setState({printedTotal:e.target.value,totalConfirmed:false,adjustments:e.target.value?s.adjustments:{},adjustmentsConfirmed:false,report:null,checking:false});}})),
