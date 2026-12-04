@@ -29,3 +29,8 @@ set the four edges as whole percentages, check the outlined rectangle and apply
 it. Only the current page is changed. The previous preview for that page and
 consent are cleared; inspect the newly generated JPEG before agreeing to send.
 These controls do not detect personal details automatically.
+
+If you change the extracted text before preparing items, **Restore original PDF
+reading** replaces your edits with the OCR text and its page links without
+resending the bill. The original reading is kept only in this review session
+and is discarded when you clear or replace the bill or edit the image.

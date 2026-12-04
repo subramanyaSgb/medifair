@@ -262,3 +262,48 @@ def test_missed_pdf_line_keeps_source_page_only_until_ocr_is_edited(base_url):  
         page.get_by_role("button", name="Add line 2 as item").click()
         expect(page.get_by_text("Read from page", exact=False)).to_have_count(0)
         browser.close()
+
+
+def test_restore_original_pdf_text_without_resending_and_clear_with_bill(base_url):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": 390, "height": 880})
+        original = ["FAKE ITEM ONE 1 10.00 10.00", "FAKE ITEM TWO 1 20.00 20.00"]
+        sent = []
+
+        def reader(route):
+            sent.append(route.request.url)
+            route.fulfill(json={"text": original[len(sent) - 1]})
+
+        page.route("**/api/v1/extractions", reader)
+        page.goto(base_url + "/?screen=capture")
+        page.get_by_label("Choose bill photo or PDF").set_input_files(
+            {"name": "two.pdf", "mimeType": "application/pdf", "buffer": synthetic_pdf(2)}
+        )
+        preview = page.get_by_role("button", name="Preview exact image")
+        expect(preview).to_be_enabled(timeout=15000)
+        preview.click()
+        page.get_by_role("button", name="Page 2", exact=True).click()
+        preview.click()
+        page.get_by_role("checkbox").check()
+        page.get_by_role("button", name="Read redacted bill").click()
+        ocr = page.get_by_label("Extracted bill text")
+        expect(ocr).to_have_value("\n\n".join(original))
+        ocr.fill("")
+        expect(ocr).to_be_visible(timeout=2500)
+        expect(page.get_by_role("button", name="Prepare bill items")).to_be_disabled()
+        restore = page.get_by_role("button", name="Restore original PDF reading")
+        restore.click()
+        expect(ocr).to_be_focused()
+        expect(ocr).to_have_value("\n\n".join(original))
+        assert len(sent) == 2
+        page.get_by_role("button", name="Prepare bill items").click()
+        item = page.get_by_role("group", name="Item 2", exact=True)
+        expect(item.get_by_text("Read from page 2")).to_be_visible()
+        ocr.fill("NEW TYPED TEXT")
+        expect(restore).to_be_visible()
+        page.get_by_role("button", name="Clear bill", exact=True).click()
+        page.get_by_role("button", name="Clear this bill").click()
+        expect(restore).to_have_count(0)
+        expect(ocr).to_have_count(0)
+        browser.close()
