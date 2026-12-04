@@ -150,6 +150,7 @@ This is the delivery checklist for a working application based on MF-PRD-001 and
 - [ ] Publish actual data-source licences, freshness and permission status.
 - [x] Installable PWA with offline shell and bill-data cache exclusions.
 - [ ] English wording review and native-speaker-reviewed Hindi/Kannada localisation.
+  - Home labels English as the current language and explains Hindi/Kannada availability without advertising a switch.
 - [ ] Format money consistently and keep medicine names/citations intact.
 
 ## Security, costs and operations

@@ -78,3 +78,19 @@ def test_preparing_bill_rows_focuses_the_review_heading_without_confirming_items
         expect(page.get_by_label("I checked this item against the photo")).not_to_be_checked()
         expect(page.get_by_role("button", name="Check confirmed items")).to_be_disabled()
         browser.close()
+
+
+@pytest.mark.parametrize("width", [320, 1024])
+def test_language_information_has_its_visible_name_and_does_not_promise_a_switch(base_url, width):  # noqa: F811
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=os.getenv("MEDIFAIR_BROWSER_CHANNEL"))
+        page = browser.new_page(viewport={"width": width, "height": 750})
+        page.goto(base_url + "/?screen=home")
+        language = page.get_by_role("button", name="English: language availability", exact=True)
+        expect(language).to_have_text("English")
+        language.press("Enter")
+        expect(page.get_by_role("status").filter(has_text="Hindi and Kannada")).to_be_visible()
+        expect(language).to_be_focused()
+        assert page.evaluate("document.documentElement.lang") == "en"
+        assert page.evaluate("document.documentElement.scrollWidth") == width
+        browser.close()
