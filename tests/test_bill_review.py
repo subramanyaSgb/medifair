@@ -99,7 +99,7 @@ def test_printed_total_requires_confirmation_and_uses_decimal_arithmetic():
 
 def test_release_metadata():
     result = client.get("/healthz").json()
-    assert result["version"] == "0.2.36"
+    assert result["version"] == "0.2.37"
     assert result["price_references_verified"] is False
 
 
@@ -125,3 +125,21 @@ def test_optional_bill_date_must_be_real_and_explicitly_confirmed():
     assert confirmed.status_code == 200
     assert confirmed.json()["bill_date"] == "2024-02-29"
     assert confirmed.json()["reference_status"] == "unavailable"
+
+
+def test_billing_unit_is_explicit_and_never_changes_arithmetic_or_reference_status():
+    line = {"description": "FICTIONAL", "quantity": "2", "unit_price": "10",
+            "amount": "20", "confirmed": True}
+
+    def request(row):
+        return client.post("/api/v1/bill-reviews", json={"lines": [row]})
+
+    assert request(line).json()["lines"][0].get("billing_unit") is None
+    for unit in ("individual", "pack", "other"):
+        result = request({**line, "billing_unit": unit})
+        assert result.status_code == 200
+        assert result.json()["lines"][0]["billing_unit"] == unit
+        assert result.json()["total"] == "20.00"
+        assert result.json()["reference_status"] == "unavailable"
+    assert request({**line, "billing_unit": "guessed"}).status_code == 422
+    assert request({**line, "billing_unit": "pack", "confirmed": False}).status_code == 422

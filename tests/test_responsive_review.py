@@ -36,7 +36,15 @@ def test_long_ocr_and_validation_keep_review_in_view(base_url, width):
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == width
         item.get_by_label("Amount", exact=True).fill("21.00")
         item.get_by_label("I checked this item against the photo").check()
+        unit = item.get_by_label("Billing unit as printed (optional)")
+        expect(unit).to_have_value("")
+        unit.select_option("pack")
+        expect(item.get_by_label("I checked this item against the photo")).not_to_be_checked()
+        expect(page.get_by_role("button", name="Check confirmed items")).to_be_disabled()
+        item.get_by_label("I checked this item against the photo").check()
         page.get_by_role("button", name="Check confirmed items").click()
+        expect(page.get_by_text("Confirmed unit: Pack")).to_be_visible()
+        expect(page.get_by_text("Entered item total: ₹21.00")).to_be_visible()
         expect(page.get_by_role("heading", name="Bill arithmetic")).to_be_visible()
         assert page.locator("body").evaluate("(body) => body.scrollWidth") == width
         browser.close()

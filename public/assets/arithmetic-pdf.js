@@ -49,8 +49,10 @@
           || Array.from(line.description).length > 300) {
         throw new TypeError('Incomplete confirmed item.');
       }
+      const BILLING_UNIT_LABELS = {individual:'Individual unit', pack:'Pack', other:'Other printed unit'};
       return {
-        label:(index + 1) + '. ' + line.description.replace(/\s+/gu, ' ').trim(),
+        label:(index + 1) + '. ' + line.description.replace(/\s+/gu, ' ').trim()
+          + (Object.hasOwn(BILLING_UNIT_LABELS,line.billing_unit) ? ' (' + BILLING_UNIT_LABELS[line.billing_unit] + ')' : ''),
         amounts:['expected_amount','amount','difference'].map(key => checkedAmount(line[key])),
       };
     });
