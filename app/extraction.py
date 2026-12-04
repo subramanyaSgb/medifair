@@ -47,13 +47,18 @@ IDENTITY_ROW = re.compile(
     r"registration(?:\s+(?:no\.?|number))?))?"
     r"|uhid|mrn|patient no\.?|patient number|aadhaar(?:\s+(?:no\.?|number))?"
     r"|date of birth|dob|phone(?:\s+(?:no\.?|number))?|mobile(?:\s+(?:no\.?|number))?"
-    r"|email|e-mail)\s*[:=]",
+    r"|email|e-mail"
+    r"|ರೋಗಿಯ\s+(?:ಹೆಸರು|ವಿಳಾಸ|ಐಡಿ|ಮೊಬೈಲ್)|ಮೊಬೈಲ್\s+(?:ಸಂಖ್ಯೆ|ನಂಬರ್)"
+    r"|(?:मरीज़|मरीज|रोगी)\s+(?:का\s+(?:नाम|पता)|आईडी)|मोबाइल\s+नंबर|जन्म\s+तिथि"
+    r"|రోగి\s+(?:పేరు|చిరునామా|ఐడి|మొబైల్)|మొబైల్\s+(?:నంబర్|సంఖ్య)"
+    r")(?:[ \t]*[:=]|[ \t]+[-–—][ \t]+)",
     re.IGNORECASE,
 )
 
 
 def drop_labeled_identity_rows(text):
-    # Match a normalized copy of each label; never normalize medicine names or amounts.
+    # Normalize for matching only; unmatched charge names and amounts are returned verbatim.
+    # This handles explicit fields at the start of a row, not general identity detection.
     return "\n".join(
         line for line in text.splitlines()
         if not IDENTITY_ROW.match(unicodedata.normalize("NFKC", line).lstrip())

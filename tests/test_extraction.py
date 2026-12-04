@@ -258,7 +258,13 @@ def test_providers_drop_explicit_identity_lines_without_removing_charges(provide
     text = (
         "Patient Name: Fictional Person\nDoctor: Sample Name\nUHID: MOCK 111\n"
         "Patient phone: MOCK 222\nPatient address: Fictional Lane\n"
-        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\nTOTAL 30.00"
+        "Patient Name - Fictional MOCK ENGLISH\nＭｏｂｉｌｅ：MOCK FULLWIDTH\n"
+        "ರೋಗಿಯ ಹೆಸರು: MOCK KN NAME\nಮೊಬೈಲ್ ಸಂಖ್ಯೆ = MOCK KN MOBILE\n"
+        "मरीज़ का नाम — MOCK HI NAME\nरोगी का पता: MOCK HI ADDRESS\n"
+        "రోగి పేరు : MOCK TE NAME\nమొబైల్ నంబర్: MOCK TE MOBILE\n"
+        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\n"
+        "ರೋಗಿ ಸೇವೆ 1 1.00 1.00\nरोगी सेवा 1 1.00 1.00\nరోగి సేవ 1 1.00 1.00\n"
+        "Bill date: 2024-02-29\nGSTIN: SYNTHETIC-ID\nGST TOTAL 33.00"
     )
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.delenv("OCR_SPACE_API_KEY", raising=False)
@@ -279,7 +285,9 @@ def test_providers_drop_explicit_identity_lines_without_removing_charges(provide
     assert response.status_code == 200
     assert response.json()["provider"] == provider
     assert response.json()["text"] == (
-        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\nTOTAL 30.00"
+        "DOCTOR CONSULTATION 1 20.00 20.00\nTEST ITEM 1 10.00 10.00\n"
+        "ರೋಗಿ ಸೇವೆ 1 1.00 1.00\nरोगी सेवा 1 1.00 1.00\nరోగి సేవ 1 1.00 1.00\n"
+        "Bill date: 2024-02-29\nGSTIN: SYNTHETIC-ID\nGST TOTAL 33.00"
     )
 
 
